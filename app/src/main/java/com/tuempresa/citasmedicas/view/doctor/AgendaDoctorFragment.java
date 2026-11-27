@@ -257,10 +257,16 @@ public class AgendaDoctorFragment extends Fragment {
         // Pero tampoco es siempre un problema de permisos: desde v6.3 el aviso también
         // explica un fallo de red o un token caducado, y cada uno se anuncia con sus
         // propias palabras.
+        // v6.4: se añade un tercer caso. Antes, cualquier aviso que no fuera de permisos
+        // caía en «Sin conexión: mostrando las citas guardadas en este teléfono», incluso
+        // cuando el WiFi funcionaba y el fallo era que la consulta ni siquiera se había
+        // podido enviar. Decir «sin conexión» ahí era sencillamente falso.
         if (avisoLectura != null && avisoLectura.contains("no autorizó")) {
             tvSummary.setText(R.string.agenda_subtitle_sin_permiso);
-        } else {
+        } else if (avisoLectura != null && avisoLectura.contains("Sin conexión")) {
             tvSummary.setText(R.string.agenda_subtitle_local);
+        } else {
+            tvSummary.setText(R.string.agenda_subtitle_error_consulta);
         }
     }
 

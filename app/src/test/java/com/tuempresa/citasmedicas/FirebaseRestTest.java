@@ -24,6 +24,8 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
+import java.util.List;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -709,6 +711,11 @@ public class FirebaseRestTest {
         // y "accounts:signInWithPassword" se interpreta como un ESQUEMA ("accounts:"),
         // produciendo "Malformed URL" antes de salir a la red. El prefijo "./" fuerza
         // a tratarlo como ruta relativa.
+        //
+        // OJO: aquí el "./" SÍ es correcto porque la ruta NO tiene @Path. El mismo "./"
+        // aplicado a una ruta CON @Path es justo el fallo de la agenda (v6.4): Retrofit
+        // lo rechaza por travesía de rutas. Ver
+        // laUrlDeLaConsultaDeAgendaEsLaDeLaApiDeFirestore.
         String auth = leerFuente(
                 "src/main/java/com/tuempresa/citasmedicas/data/firebase/FirebaseAuthApi.java",
                 "app/src/main/java/com/tuempresa/citasmedicas/data/firebase/FirebaseAuthApi.java");
@@ -717,13 +724,68 @@ public class FirebaseRestTest {
                 auth.contains("@POST(\"./accounts:signInWithPassword\")"));
         assertTrue("El registro debe declararse con prefijo ./",
                 auth.contains("@POST(\"./accounts:signUp\")"));
+    }
 
-        String firestore = leerFuente(
-                "src/main/java/com/tuempresa/citasmedicas/data/firebase/FirestoreApi.java",
-                "app/src/main/java/com/tuempresa/citasmedicas/data/firebase/FirestoreApi.java");
-        assertFalse("Debe poder leerse el fuente de la API de Firestore", firestore.isEmpty());
-        assertTrue("runQuery también necesita el prefijo",
-                firestore.contains("@POST(\"./{collection}:runQuery\")"));
+    /**
+     * Regresión del fallo que dejó la agenda del médico siempre vacía hasta la v6.4.
+     * <p>
+     * La declaración era {@code @POST("./{collection}:runQuery")}. Retrofit valida los
+     * valores de {@code @Path} contra {@code PATH_TRAVERSAL} y lanzaba
+     * <i>"@Param parameters shouldn't perform path traversal ('.' or '..')"</i>
+     * <b>al construir la petición</b>, así que la consulta nunca salía del teléfono.
+     * <p>
+     * Esta prueba construye la petición de verdad, sin red: con el código anterior
+     * {@link retrofit2.Call#request()} lanzaba la excepción, y con el actual devuelve la
+     * URL correcta de la API ({@code documents:runQuery}, con la colección en el cuerpo).
+     */
+    @Test
+    public void laUrlDeLaConsultaDeAgendaEsLaDeLaApiDeFirestore() {
+        retrofit2.Retrofit retrofit = new retrofit2.Retrofit.Builder()
+                .baseUrl("https://firestore.googleapis.com/v1/projects/demo/databases/(default)/documents/")
+                .addConverterFactory(
+                        retrofit2.converter.gson.GsonConverterFactory.create())
+                .build();
+        FirestoreApi api = retrofit.create(FirestoreApi.class);
+
+        FirestoreApi.StructuredQuery consulta =
+                new FirestoreApi.StructuredQuery(FirebaseConfig.COLLECTION_APPOINTMENTS);
+        retrofit2.Call<List<FirestoreApi.QueryResult>> llamada = null;
+        try {
+            llamada = api.runQuery("https://firestore.googleapis.com/v1/projects/demo"
+                            + "/databases/(default)/documents:runQuery",
+                    new FirestoreApi.QueryRequest(consulta));
+            llamada.request();
+        } catch (IllegalArgumentException e) {
+            throw new AssertionError("La consulta de agenda no puede construir la petición: "
+                    + e.getMessage(), e);
+        }
+        assertNotNull("La petición debe poder construirse", llamada);
+        String url = llamada.request().url().toString();
+        assertTrue("La URL debe terminar en documents:runQuery → " + url,
+                url.endsWith("/documents:runQuery"));
+        assertFalse("La URL no puede llevar './' ni la colección en la ruta → " + url,
+                url.contains("./") || url.contains("/appointments:runQuery"));
+    }
+
+    /** La URL de consulta que genera la app tiene la forma que exige Firestore. */
+    @Test
+    public void laUrlDeConsultaApuntaAlMetodoRunQueryDeLaBase() {
+        String url = FirebaseConfig.firestoreQueryUrl();
+        assertTrue("Debe ser el método documents:runQuery → " + url,
+                url.matches(".*/databases/[^/]+/documents:runQuery"));
+        assertFalse("La colección NO va en la ruta → " + url, url.contains("/appointments"));
+        assertFalse("No puede llevar el prefijo de travesía → " + url, url.contains("./"));
+    }
+
+    /** Y el cuerpo de la consulta sí debe llevar la colección, para no consultar de más. */
+    @Test
+    public void elCuerpoDeLaConsultaDeclaraLaColeccionDeCitas() {
+        FirestoreApi.StructuredQuery consulta =
+                new FirestoreApi.StructuredQuery(FirebaseConfig.COLLECTION_APPOINTMENTS);
+        assertNotNull("Debe declarar la colección en structuredQuery.from", consulta.from);
+        assertEquals("Debe consultarse una sola colección", 1, consulta.from.size());
+        assertEquals("La colección es appointments", "appointments",
+                consulta.from.get(0).collectionId);
     }
 
     /** Lee un archivo fuente probando las dos raíces posibles del directorio de trabajo. */

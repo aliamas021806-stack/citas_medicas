@@ -160,6 +160,8 @@
     <string name="agenda_sin_citas_hint">Cuando un paciente agende contigo, aparecerá aquí automáticamente</string>
     <string name="agenda_lectura_bloqueada">No se pudo leer tu agenda</string>
     <string name="agenda_subtitle_sin_permiso">Firestore no autorizó la consulta</string>
+    <!-- Subtítulo cuando la consulta no pudo ni enviarse (red, URL o error de la app). -->
+    <string name="agenda_subtitle_error_consulta">No se pudo consultar la agenda en Firestore</string>
     <!-- Secciones de la agenda: primero lo que falta por atender. -->
     <string name="agenda_seccion_pendientes">Pendientes de atender</string>
     <string name="agenda_seccion_atendidas">Ya atendidas</string>

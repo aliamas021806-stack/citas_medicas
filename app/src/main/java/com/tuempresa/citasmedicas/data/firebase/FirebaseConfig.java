@@ -130,6 +130,25 @@ public final class FirebaseConfig {
     }
 
     /**
+     * URL completa de la consulta estructurada ({@code documents:runQuery}).
+     * <p>
+     * <b>Ojo con la forma.</b> {@code runQuery} se cuelga de la <i>base de datos</i>, no
+     * de una colección: el segmento es {@code documents:runQuery}, sin la colección
+     * delante, y la colección viaja dentro del cuerpo
+     * ({@code structuredQuery.from[].collectionId}).
+     * <p>
+     * Se devuelve la URL entera —y no una ruta relativa— porque Retrofit rechaza
+     * cualquier {@code @Path} que empiece por {@code ./} con
+     * <i>"@Param parameters shouldn't perform path traversal ('.' or '..')"</i>. Ese fue
+     * el fallo que dejó la agenda del médico siempre vacía hasta la v6.4.
+     */
+    @NonNull
+    public static String firestoreQueryUrl() {
+        return "https://firestore.googleapis.com/v1/projects/" + projectId()
+                + "/databases/" + databaseId() + "/documents:runQuery";
+    }
+
+    /**
      * Descripción legible del modo activo, para mostrarla en la UI o en los logs.
      *
      * @return {@code "Firebase"} si está configurado, {@code "Mock"} si no

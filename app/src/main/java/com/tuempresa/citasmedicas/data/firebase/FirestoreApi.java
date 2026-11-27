@@ -16,6 +16,7 @@ import retrofit2.http.PATCH;
 import retrofit2.http.POST;
 import retrofit2.http.Path;
 import retrofit2.http.Query;
+import retrofit2.http.Url;
 
 /**
  * API REST de <b>Cloud Firestore</b> (v1), definida con Retrofit.
@@ -59,17 +60,29 @@ public interface FirestoreApi {
     /**
      * Consulta estructurada (equivalente a {@code where(...)}).
      * <p>
-     * Se usa {@code :runQuery} sobre la base de la colección. Permite filtrar sin
-     * necesitar índices compuestos si sólo hay una igualdad.
+     * <b>Ruta correcta de la API REST.</b> {@code documents:runQuery} cuelga de la
+     * <i>base de datos</i>, no de la colección: la colección viaja dentro del cuerpo, en
+     * {@code structuredQuery.from[].collectionId}. La URL completa es
+     * {@code .../databases/(default)/documents:runQuery} y la construye
+     * {@link FirebaseConfig#firestoreQueryUrl()}.
      * <p>
-     * <b>El prefijo {@code ./} es obligatorio.</b> Retrofit resuelve la ruta con las
-     * reglas de {@code java.net.URI}: un segmento con dos puntos ({@code docs:runQuery})
-     * se interpretaría como <i>esquema</i> de URI y la llamada fallaría con
-     * <i>"Malformed URL"</i> antes de salir a la red. Con {@code ./} se fuerza a que
-     * sea una ruta relativa a la URL base.
+     * <b>Por qué se recibe la URL entera con {@link Url} y no se compone con
+     * {@code @Path}</b> (fallo corregido en la v6.4). La versión anterior declaraba
+     * {@code @POST("./{collection}:runQuery")}. Retrofit valida <b>todos</b> los valores
+     * de {@code @Path} contra la expresión regular de travesía de rutas
+     * ({@code PATH_TRAVERSAL} en {@code retrofit2.RequestBuilder}): si el valor
+     * sustituido empieza por {@code ./} o contiene {@code ../}, lanza
+     * <i>"@Param parameters shouldn't perform path traversal ('.' or '..')"</i>
+     * <b>antes de enviar la petición</b>. Como el {@code ./} formaba parte de la
+     * plantilla, el valor final siempre empezaba por {@code ./} y la consulta
+     * <b>nunca</b> salió del teléfono: la agenda aparecía siempre vacía.
+     * <p>
+     * Con {@link Url} no hay comprobación de travesía que pueda fallar, no depende de
+     * cómo resuelva OkHttp una ruta relativa que empieza por dos puntos, y la URL queda
+     * en un único sitio comprobable por una prueba.
      */
-    @POST("./{collection}:runQuery")
-    Call<List<QueryResult>> runQuery(@Path("collection") String collection,
+    @POST
+    Call<List<QueryResult>> runQuery(@NonNull @Url String url,
                                      @NonNull @Body QueryRequest body);
 
     /**

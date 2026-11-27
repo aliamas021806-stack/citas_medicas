@@ -6,13 +6,13 @@
 >
 > **Descarga directa del APK, sin cuenta de GitHub y sin Android Studio:**
 >
-> ## 📲 [⬇️ Descargar CitasMedicas-v6.3.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.3.apk)
+> ## 📲 [⬇️ Descargar CitasMedicas-v6.4.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.4.apk)
 >
 > *(enlace directo al binario; la release de GitHub aún no tiene el archivo adjunto)*
 >
-> - **Android 7.0+** · 5.5 MB (5 748 619 bytes) · firmado y listo para instalar
+> - **Android 7.0+** · 5.5 MB (5 749 152 bytes) · firmado y listo para instalar
 > - ✅ **Esta es la versión con Firebase conectado.** La v3.0 es anterior a la integración: no sincroniza nada.
-> - **Se instala encima de la v6.2 sin desinstalar** (mismo certificado de firma).
+> - **Se instala encima de la v6.3 sin desinstalar** (mismo certificado de firma).
 > - **Primero pulsa «Registro»** y crea tu cuenta (nombre, edad, correo y contraseña de **6+ caracteres**).
 >   Después entra con ese correo. Con Firebase activo el login **valida de verdad**: un correo
 >   inventado responde *«No hay ninguna cuenta con ese correo»*.
@@ -29,16 +29,17 @@
 >
 > | Lo que muestra Perfil | Qué versión tienes |
 > |---|---|
-> | **«Conectado a Firebase (citas-medicas-e19ca)»** | ✅ **v6.2 o v6.3 — la correcta** |
+> | **«Conectado a Firebase (citas-medicas-e19ca)»** | ✅ **v6.2, v6.3 o v6.4 — Firebase conectado** |
 > | **«Datos de prueba (sin base de datos)»** | ❌ versión antigua (v3.0 o anterior): vuelve a descargar la última |
 >
-> **Y para confirmar que trae las novedades de la v6.3** (el expediente ya no se pierde y
-> la agenda del médico no oculta citas), haz estas dos comprobaciones:
+> **Y para confirmar que traes la v6.4** (la que arregla la agenda), haz estas tres
+> comprobaciones:
 >
-> | Comprobación | Debe pasar en la v6.3 |
+> | Comprobación | Debe pasar en la v6.4 |
 > |---|---|
-> | Cierra sesión y vuelve a entrar **4 veces** con un paciente | El nombre, la edad, el teléfono, el grupo sanguíneo, la aseguradora y las alergias **siguen ahí** |
-> | Abre un día **sin** citas de un médico que **sí** tiene | Dice **cuántas** citas tiene y **en qué fecha** está la próxima (no «no tienes citas») |
+> | Entra con un **médico que tenga citas** | Su agenda **las muestra**. Si el día consultado no tiene, dice **cuántas** hay y **en qué fecha** está la próxima |
+> | El subtítulo de «Mi Agenda» | **No** dice «Firestore no autorizó la consulta» ni «Sin conexión» si el WiFi funciona y la cuenta tiene ficha |
+> | Cierra sesión y vuelve a entrar **4 veces** con un paciente | El nombre, la edad, el teléfono, el grupo sanguíneo, la aseguradora y las alergias **siguen ahí** (arreglo de la v6.3) |
 >
 > **Y para confirmar la separación de roles**, mira la **barra inferior**, que cambia
 > según tu rol:
@@ -52,6 +53,47 @@
 > ⚠️ **Tras crear el documento `admin` hay que cerrar sesión y volver a entrar.** El rol
 > se resuelve **al iniciar sesión**, así que la pestaña **Médicos** no aparece hasta
 > entonces.
+
+---
+
+## 🆕 Qué arregla la v6.4
+
+**La agenda del médico por fin funciona.** Hasta la v6.3 no fue un problema de datos ni
+de permisos ni de la hora de la cita: **la consulta nunca se enviaba**.
+
+| Síntoma que veías | Causa real | Estado |
+|---|---|---|
+| «En `appointments` la doctora tiene su cita, pero al entrar con su perfil dice **«No tienes citas este día»**, o **«Firestore no autorizó la consulta»**, o **«Sin conexión»** con el WiFi funcionando» | La consulta estaba declarada como `@POST("./{collection}:runQuery")`. Retrofit valida **todos** los `@Path` contra su patrón de travesía de rutas y, si el valor final empieza por `./`, lanza `IllegalArgumentException: @Path parameters shouldn't perform path traversal` **antes de enviar nada**. Como el `./` estaba en la plantilla, fallaba **siempre**. Y la ruta resultante (`documents/appointments:runQuery`) tampoco era la de la API | ✅ **Corregido.** La petición sale con la URL correcta y devuelve `200` con la cita |
+
+### 🔍 Por qué nunca funcionó
+
+1. Para evitar un `Malformed URL` con los dos puntos, alguien puso `./` delante de la
+   ruta. En la **API de Auth** eso es correcto, porque esas rutas **no llevan `@Path`**.
+2. Pero `runQuery` **sí** lleva `@Path("collection")`, y Retrofit comprueba el valor ya
+   sustituido: `"./appointments:runQuery"` empieza por `./` → excepción.
+3. La excepción ocurría al **construir** la petición, no al enviarla, así que el mensaje
+   que llegaba a la pantalla era el texto de la excepción. La app lo interpretaba como
+   permiso denegado o como falta de red, y caía al respaldo local vacío.
+4. Encima, `runQuery` **no cuelga de la colección**: es `documents:runQuery` y la
+   colección viaja en el cuerpo (`structuredQuery.from[].collectionId`).
+
+### 🔧 Lo que se cambió
+
+| Pieza | Cambio |
+|---|---|
+| `FirestoreApi.runQuery` | Pasa a `@POST` + `@Url`, con la URL completa. Sin `@Path` no hay comprobación de travesía que pueda fallar |
+| `FirebaseConfig.firestoreQueryUrl()` *(nuevo)* | Compone `.../databases/(default)/documents:runQuery` en un único sitio |
+| `FirestoreDoctorAgendaRepository` | Usa esa URL; el filtro por `doctorId` sigue siendo una igualdad y el orden se hace en memoria (sin índices) |
+| `avisoDeRed` | Un fallo al **preparar** la petición ya no se anuncia como «sin conexión» |
+| `strings.xml` + `AgendaDoctorFragment` | Tercer texto para ese caso: «No se pudo consultar la agenda en Firestore» |
+| `ConsultaAgendaRestTest` *(nuevo)* | 4 pruebas que **construyen la petición real** con un `Interceptor` de OkHttp y verifican URL, método y cuerpo. Comprobar el texto del fuente **no** habría detectado el fallo |
+
+> ✅ **Verificado contra la base real** con la cuenta `medico.demo02@example.com`:
+> login `200` → `role: doctor`, `doctorId: doc_medico_demo02_example_com` → consulta
+> `200` con **1 cita** (`2026-11-27 16:00`, Sofia Campos, Ginecología, `Confirmed`).
+>
+> ⏰ **La hora de la cita no influye.** La app trae **todas** las citas del médico y
+> filtra el día en memoria, así que una cita de las 16:00 se ve aunque sean las 18:08.
 
 ---
 
@@ -268,9 +310,9 @@ opcional con **Firebase** (Authentication + Cloud Firestore) por REST.
 
 | Archivo | Enlace | Uso |
 |---|---|---|
-| **APK (v6.3)** ✅ | [⬇️ CitasMedicas-v6.3.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.3.apk) | **Instala esta.** Firebase conectado · 5.5 MB |
-| **AAB (v6.3)** | [⬇️ CitasMedicas-v6.3.aab](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.3.aab) | Publicar en Google Play (4.9 MB) |
-| Release v6.2 | [Página de la release](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v6.2) | Versión anterior (sin los dos arreglos de la v6.3) |
+| **APK (v6.4)** ✅ | [⬇️ CitasMedicas-v6.4.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.4.apk) | **Instala esta.** Firebase conectado · 5.5 MB |
+| **AAB (v6.4)** | [⬇️ CitasMedicas-v6.4.aab](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.4.aab) | Publicar en Google Play (4.9 MB) |
+| Release v6.2 | [Página de la release](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v6.2) | Versión anterior (sin los arreglos de la v6.3 ni la v6.4) |
 | ~~v3.0~~ | [Release v3.0](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v3.0) | ⚠️ **Obsoleta**: sin Firebase, sin sincronización |
 | Todas las versiones | [Releases](https://github.com/aliamas021806-stack/citas_medicas/releases) | Historial de versiones |
 
@@ -280,48 +322,48 @@ opcional con **Firebase** (Authentication + Cloud Firestore) por REST.
 > ℹ️ **¿Por qué el APK se sirve fuera de GitHub?** Los *artifacts* de la pestaña
 > **Actions** exigen cuenta en GitHub y vienen comprimidos en `.zip`. El enlace de esta
 > entrega es una descarga **pública y directa, sin login**; cuando el propietario del
-> repositorio publique la release `v6.3`, el mismo archivo quedará además adjunto en
+> repositorio publique la release `v6.4`, el mismo archivo quedará además adjunto en
 > **[Releases](https://github.com/aliamas021806-stack/citas_medicas/releases)**.
 
-### 🔐 Verificación del APK v6.3
+### 🔐 Verificación del APK v6.4
 
 ```
-Archivo    : CitasMedicas-v6.3.apk
-Bytes      : 5 748 619  (5.5 MB)
-SHA-256    : 171b4416efb7afe171aa56764f82ee57b250ca4b7f3bb56e01989e8af767bdf1
+Archivo    : CitasMedicas-v6.4.apk
+Bytes      : 5 749 152  (5.5 MB)
+SHA-256    : ebcfa2804de1f0d8cbd0275ea41aba883c83e55be6a1f88b318d68aeb48cbaf9
 Firma      : v1 + v2 + v3 (keystore de release)
 Cert SHA256: 3df1af33ce2aae8a300723a6509db9f061df334bad97d8a2e6ae485eff7ec5b4
 Paquete    : com.tuempresa.citasmedicas
-Versión    : 6.3 (versionCode 9)
+Versión    : 6.4 (versionCode 10)
 minSdk     : 24 (Android 7.0+)   ·   targetSdk / compileSdk: 34
 ```
 
 AAB (si vas a publicar en Google Play):
 
 ```
-Archivo    : CitasMedicas-v6.3.aab
-Bytes      : 5 121 662  (4.9 MB)
-SHA-256    : ae2776b3938daef7b03adb2cdd52046e4584f91324777f9ccfdc22624708d797
+Archivo    : CitasMedicas-v6.4.aab
+Bytes      : 5 121 837  (4.9 MB)
+SHA-256    : 953f9ca1013a1ad549504963b80af4f8c4db76d2c57f8813e1d9a456d5374a10
 ```
 
-> El certificado es **el mismo de la v6.2**, así que la v6.3 **se instala encima sin
+> El certificado es **el mismo de la v6.2**, así que la v6.4 **se instala encima sin
 > desinstalar** y conserva los datos de la app.
 
 Para comprobar que la descarga no se ha corrompido:
 
 ```bash
 # Windows (PowerShell)
-Get-FileHash CitasMedicas-v6.3.apk -Algorithm SHA256
+Get-FileHash CitasMedicas-v6.4.apk -Algorithm SHA256
 
 # macOS / Linux
-shasum -a 256 CitasMedicas-v6.3.apk
+shasum -a 256 CitasMedicas-v6.4.apk
 ```
 
-El resultado debe empezar por `171b4416…`.
+El resultado debe empezar por `ebcfa280…`.
 
 > ⚠️ **Ojo con versiones anteriores.** Si tu archivo pesa exactamente
-> **5 742 195 bytes** y su hash empieza por `497dda5d…`, **es la v6.2** (le falta esta
-> corrección). El APK de la **v6.1** pesaba 5 727 949 bytes (hash `4526dac5…`).
+> **5 748 619 bytes** y su hash empieza por `171b4416…`, **es la v6.3** (le falta esta
+> corrección). La **v6.2** pesaba 5 742 195 bytes (hash `497dda5d…`).
 > Compara siempre el **tamaño y el hash juntos**, y confirma dentro de la app
 > (Perfil → pestaña «Médicos» si eres admin, o «Mi Agenda» si eres médico).
 
@@ -492,16 +534,17 @@ limpio con **JDK 21** y **Android SDK 34**:
 | Comprobación | Resultado |
 |---|---|
 | Compilación (`assembleDebug` / `assembleRelease` / `bundleRelease`) | ✅ **BUILD SUCCESSFUL** |
-| Pruebas automatizadas | ✅ **307 tests · 0 fallos · 0 errores** |
+| Pruebas automatizadas | ✅ **314 tests · 0 fallos · 0 errores** |
 | Android Lint | ✅ **0 errores** (sólo avisos de recursos sin usar y de layouts de tablet) |
 | Archivos Kotlin (`.kt` / `.kts`) | ✅ **0** — proyecto 100% Java |
-| APK release | 5.5 MB (5 748 619 bytes) · firmado · instalable |
-| AAB release | 4.9 MB (5 121 662 bytes) |
+| APK release | 5.5 MB (5 749 152 bytes) · firmado · instalable |
+| AAB release | 4.9 MB (5 121 837 bytes) |
 
 ### 🧪 Pruebas incluidas
 
 | Clase | Tests | Qué cubre |
 |---|---|---|
+| `ConsultaAgendaRestTest` | 4 | **La corrección de la v6.4**: construye la petición **real** con un `Interceptor` de OkHttp (sin red) y comprueba que la URL es `documents:runQuery`, que el método es `POST` y que la colección viaja en el cuerpo. Comprobar el texto del fuente **no** detectaba el fallo: la declaración parecía correcta y la excepción surgía al armar la petición |
 | `ExpedienteYAgendaTest` | 13 | **Las dos correcciones de la v6.3**: el expediente no se degrada con un inicio de sesión vacío y se repara si el documento quedó en blanco; `aCampos` deja de enviar campos vacíos que borrarían lo que ya hay; la fecha de la cita se normaliza desde cualquier formato; un 401/403 por credencial se detecta para renovar el token en lugar de mostrarse como agenda vacía; y un fallo de red se explica como tal, no como falta de permisos |
 | `FirebaseRestTest` | 34 | **Capa Firebase por REST**: modo mock por defecto sin credenciales, mapeo de documentos de Firestore (enteros como texto, campos ausentes, rutas completas), construcción del JSON de escritura, y verificación de que **no se añade ningún SDK** (0 Kotlin) |
 | `PortalMedicoTest` | 31 | **Portal del médico y alta de médicos (v6.0/v6.2)**: forma exacta del filtro `runQuery`, filtros por día, navegación de fechas, vinculación de la ficha por `uid` y por correo, y menús/pestañas según el rol |
@@ -658,6 +701,34 @@ npx firebase emulators:exec --only firestore --project citas-medicas-e19ca \
 Incluye las instrucciones para crear el **primer administrador** (paso manual, una
 sola vez: si la app pudiera crear admins, cualquiera con la API key pública —que es
 pública por diseño— se haría admin).
+
+#### 🆕 Novedades de la v6.4 — la agenda del médico, arreglada de raíz
+
+**El fallo llevaba ahí desde el principio**, por eso la agenda nunca mostró una cita
+aunque el documento existiera. No era Firestore, ni las reglas, ni la hora.
+
+| Qué se creía | Qué era en realidad |
+|---|---|
+| «Falta un permiso en `firestore.rules`» | Las reglas **estaban bien**: con el token real de la doctora, `documents:runQuery` devuelve `200` con su cita |
+| «El token caducó» (v6.3 añadió renovarlo) | Cierto en general, pero aquí la petición **nunca salía** del teléfono |
+| «La cita es de las 16:00 y son las 18:08» | **No influye**: se traen todas las citas y se filtra el día en memoria |
+| La causa real | `@POST("./{collection}:runQuery")`: Retrofit lanza `@Path parameters shouldn't perform path traversal` **al construir** la petición |
+
+**Cómo se garantiza que no vuelva.** La prueba `ConsultaAgendaRestTest` no lee el
+código: crea un `Retrofit` con un `Interceptor` de OkHttp que captura la petición y
+responde `[]` sin tocar la red, y luego afirma sobre la petición **real**:
+
+| Comprobación | Valor esperado |
+|---|---|
+| URL | termina en `/documents:runQuery` |
+| Ruta | **no** contiene `/appointments:runQuery` ni `./` |
+| Método | `POST` |
+| Cuerpo | `{"structuredQuery":{"from":[{"collectionId":"appointments"}]}}` |
+
+> 💡 Se verificó que la prueba **detecta el fallo**: al restaurar temporalmente la
+> anotación antigua, la prueba falla con la misma excepción de la captura
+> (`@Path parameters shouldn't perform path traversal ('.' or '..'): appointments`).
+> Una prueba que no falla con el bug no protege nada.
 
 #### 🆕 Novedades de la v6.3 — integridad del expediente y agenda fiable
 
@@ -852,8 +923,8 @@ release instalable sin configurar secretos (el workflow
 - Si `key.properties` **no existe**, `hasReleaseSigning` es `false` y el build cae a la
   keystore de **debug**: la compilación nunca falla, pero ese APK no sirve para
   publicar. Por eso el APK publicado se verifica siempre con `sha256sum` y con
-  `apksigner verify` (huella `3D:F1:AF:33…`, la misma de la v6.2, y de ahí que la v6.3
-  se instale encima sin desinstalar).
+  `apksigner verify` (huella `3D:F1:AF:33…`, la misma desde la v6.2, y de ahí que cada
+  versión se instale encima sin desinstalar).
 
 **En un proyecto real NO se debe subir la keystore:** guárdala de forma segura y
 expón sus valores como *GitHub Secrets*.

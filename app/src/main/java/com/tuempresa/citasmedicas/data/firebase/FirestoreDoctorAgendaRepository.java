@@ -99,7 +99,7 @@ public class FirestoreDoctorAgendaRepository {
                 new FirestoreApi.StructuredQuery(FirebaseConfig.COLLECTION_APPOINTMENTS);
         query.where = igualdad("doctorId", doctorId);
 
-        api.runQuery(FirebaseConfig.COLLECTION_APPOINTMENTS,
+        api.runQuery(FirebaseConfig.firestoreQueryUrl(),
                         new FirestoreApi.QueryRequest(query))
                 .enqueue(new retrofit2.Callback<List<FirestoreApi.QueryResult>>() {
                     @Override
@@ -197,6 +197,12 @@ public class FirestoreDoctorAgendaRepository {
      * Es distinto del rechazo por permisos y del 401, y la pantalla lo dice con otras
      * palabras: antes ambos casos acababan en el mismo «Sin conexión: mostrando las citas
      * guardadas en este teléfono», que era engañoso cuando el WiFi funcionaba.
+     * <p>
+     * <b>Añadido en la v6.4.</b> Un fallo al <i>construir</i> la petición (por ejemplo la
+     * excepción de Retrofit por travesía de rutas) también llega aquí, y no es «sin
+     * conexión»: la petición nunca salió del teléfono. Se detecta por el mensaje y se
+     * explica como error de la app, que es lo que de verdad ocurre y lo que hay que
+     * reportar.
      */
     @Nullable
     static String avisoDeRed(@Nullable String causa) {
@@ -204,6 +210,13 @@ public class FirestoreDoctorAgendaRepository {
         if (detalle.contains("Unable to resolve host") || detalle.contains("UnknownHost")) {
             return "Sin conexión a internet: no se pudo consultar la agenda en Firestore. "
                     + "Se muestran las citas guardadas en este teléfono.";
+        }
+        if (detalle.contains("path traversal") || detalle.contains("Malformed URL")
+                || detalle.contains("IllegalArgumentException")) {
+            // La consulta no llegó a enviarse: no es la red ni los permisos.
+            return "No se pudo consultar la agenda en Firestore ("
+                    + (detalle.isEmpty() ? "la consulta no se pudo preparar" : detalle)
+                    + "). Se muestran las citas guardadas en este teléfono.";
         }
         return "No se pudo consultar la agenda en Firestore ("
                 + (detalle.isEmpty() ? "tiempo de espera agotado" : detalle)
