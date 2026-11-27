@@ -162,6 +162,28 @@ public class FirestoreDoctorAgendaRepository {
         return codigoHttp == 401 || codigoHttp == 403;
     }
 
+    /** Fecha de hoy en {@code yyyy-MM-dd}, el formato que usan las citas. */
+    @NonNull
+    static String hoyIso() {
+        return new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                .format(new java.util.Date());
+    }
+
+    /** Nombre legible de un estado, para el mensaje de error. */
+    @NonNull
+    private static String etiqueta(@NonNull AppointmentStatus estado) {
+        switch (estado) {
+            case ATTENDED:
+                return "atendida";
+            case NO_SHOW:
+                return "no acudió";
+            case CANCELLED:
+                return "cancelada";
+            default:
+                return estado.getValue();
+        }
+    }
+
     /**
      * Renueva el {@code idToken} y repite la consulta una sola vez.
      * <p>
@@ -290,6 +312,24 @@ public class FirestoreDoctorAgendaRepository {
      */
     public void cambiarEstado(@NonNull Appointment cita, @NonNull AppointmentStatus nuevo,
                               @NonNull final EstadoCallback callback) {
+        // ── Regla de negocio, no sólo de interfaz ──
+        // Una cita de un día futuro no se puede cerrar: ni como atendida ni como
+        // inasistencia (nadie puede saber todavía si el paciente acudirá). Si llega aquí
+        // es porque la pantalla mostró el botón en una cita de mañana, y el resultado era
+        // que esa cita quedaba «Attended» antes de ocurrir y aparecía en el histórico del
+        // día como si ya se hubiera pasado consulta.
+        if (nuevo == AppointmentStatus.ATTENDED || nuevo == AppointmentStatus.NO_SHOW) {
+            String hoy = hoyIso();
+            if (!AppointmentStatus.esHoyOAntes(cita.getDate(), hoy)) {
+                android.util.Log.w(TAG, "Se rechaza cerrar la cita '" + cita.getRemoteId()
+                        + "' del " + cita.getDate() + " como " + nuevo.getValue()
+                        + ": todavía no ha ocurrido");
+                callback.onError("No se puede marcar una cita del " + cita.getDate()
+                        + " como " + etiqueta(nuevo) + ": todavía no ha llegado ese día.");
+                return;
+            }
+        }
+
         final String remoteId = cita.getRemoteId();
         final boolean hayRemoto = remoteId != null && !remoteId.trim().isEmpty();
 
@@ -463,6 +503,13 @@ public class FirestoreDoctorAgendaRepository {
                     ? a.getStatus() : AppointmentStatus.CONFIRMED;
             if (estado.esPendiente()) {
                 resultado.add(a);
+                continue;
+            }
+            // Una cita cerrada con fecha posterior al día consultado no es un histórico
+            // válido (no ha ocurrido todavía). Se muestra aquí para que el médico pueda
+            // corregirla, en lugar de esconderla entre las atendidas.
+            if (estado.esAtendida() && !AppointmentStatus.esHoyOAntes(a.getDate(), dia)) {
+                resultado.add(a);
             }
         }
         Collections.sort(resultado, (a, b) -> {
@@ -483,6 +530,13 @@ public class FirestoreDoctorAgendaRepository {
      * Se mantiene el histórico del día pero en un grupo aparte, para que no desplace a
      * lo que queda por hacer. Firestore no admite la consulta por estado sin un índice
      * compuesto, así que el filtro se hace en memoria (igual que la fecha).
+     * <p>
+     * <b>Blindaje añadido en la v6.5.</b> Una cita {@code Attended}/{@code NoShow} con
+     * fecha <b>posterior</b> al día consultado no puede ser un histórico real: nadie ha
+     * podido atender todavía una consulta que no ha llegado. Antes bastaba con mirar el
+     * estado, así que una cita futura marcada por error aparecía como atendida; ahora se
+     * excluye del histórico y se muestra entre las pendientes, que es donde el médico
+     * puede hacer algo con ella.
      */
     @NonNull
     public static List<Appointment> atendidas(@NonNull List<Appointment> citas,
@@ -491,9 +545,13 @@ public class FirestoreDoctorAgendaRepository {
         for (Appointment a : citas) {
             AppointmentStatus estado = a.getStatus() != null
                     ? a.getStatus() : AppointmentStatus.CONFIRMED;
-            if (estado.esAtendida() && dia.equals(a.getDate())) {
-                resultado.add(a);
+            if (!estado.esAtendida() || !dia.equals(a.getDate())) {
+                continue;
             }
+            if (!AppointmentStatus.esHoyOAntes(a.getDate(), dia)) {
+                continue;   // cerrada antes de ocurrir: no es histórico, es un error
+            }
+            resultado.add(a);
         }
         Collections.sort(resultado, FirestoreDoctorAgendaRepository::compararFechaYHora);
         return resultado;

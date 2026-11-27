@@ -1,5 +1,7 @@
 package com.tuempresa.citasmedicas.model;
 
+import androidx.annotation.Nullable;
+
 /**
  * Estado de una cita médica.
  * <p>
@@ -50,9 +52,64 @@ public enum AppointmentStatus {
         return this == ATTENDED;
     }
 
-    /** ¿Se puede marcar como atendida desde la agenda? */
+    /**
+     * ¿Se puede marcar como atendida desde la agenda?
+     * <p>
+     * <b>Ojo: esto sólo mira el estado.</b> Para decidir si el botón debe aparecer hay
+     * que usar además {@link #sePuedeAtenderElDia(String, String)}, porque una cita
+     * pendiente de <i>mañana</i> también está {@code CONFIRMED} y no se puede atender
+     * todavía. Ver el fallo descrito en {@code sePuedeAtenderElDia}.
+     */
     public boolean sePuedeAtender() {
         return esPendiente();
+    }
+
+    /**
+     * ¿Se puede marcar esta cita como atendida <b>hoy</b>?
+     * <p>
+     * <b>El fallo que corrige.</b> Antes bastaba con que el estado fuera pendiente, así
+     * que la agenda ofrecía «Marcar como atendida» también en las citas de días
+     * futuros. El médico tocaba el botón en la cita de mañana y esa cita quedaba
+     * {@code Attended} <b>antes de ocurrir</b>: al llegar el día aparecía en el histórico
+     * como si ya se hubiera atendido, y el paciente quedaba marcado como atendido sin
+     * haber ido. Lo mismo pasaba al pulsar «El paciente no acudió» en una cita futura,
+     * que además es imposible de saber por adelantado.
+     * <p>
+     * <b>Requisito.</b> Es una operación sobre el pasado inmediato: sólo tiene sentido
+     * el mismo día de la cita (el médico la cierra al terminarla). Una cita de un día
+     * anterior sigue pendiente porque se quedó sin cerrar, así que también se permite:
+     * es justo el caso que hay que poder resolver.
+     *
+     * @param fechaCita fecha de la cita en {@code yyyy-MM-dd}
+     * @param hoy       fecha actual en {@code yyyy-MM-dd}
+     * @return {@code true} si el estado lo permite y la fecha no es futura
+     */
+    public boolean sePuedeAtenderElDia(@Nullable String fechaCita, @Nullable String hoy) {
+        if (!sePuedeAtender()) {
+            return false;
+        }
+        return esHoyOAntes(fechaCita, hoy);
+    }
+
+    /**
+     * ¿La fecha es hoy o anterior?
+     * <p>
+     * Se comparan cadenas porque con el formato ISO {@code yyyy-MM-dd} el orden
+     * alfabético <b>es</b> el cronológico, y así no hace falta {@code java.time}
+     * (que en Android exige API 26 y aquí {@code minSdk} es 24). Una fecha vacía o con
+     * otro formato no se considera futura: es preferible permitir cerrar una cita con
+     * la fecha ilegible que bloquear al médico por un dato mal escrito en la consola.
+     *
+     * @return {@code false} sólo si la fecha es <b>posterior</b> a hoy
+     */
+    public static boolean esHoyOAntes(@Nullable String fechaCita, @Nullable String hoy) {
+        if (fechaCita == null || fechaCita.trim().isEmpty()) {
+            return true;
+        }
+        if (hoy == null || hoy.trim().isEmpty()) {
+            return true;
+        }
+        return fechaCita.trim().compareTo(hoy.trim()) <= 0;
     }
 
     /**

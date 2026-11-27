@@ -250,11 +250,17 @@ public class AgendaDoctorAdapter extends RecyclerView.Adapter<RecyclerView.ViewH
 
             AppointmentStatus estado = item.getStatus() != null
                     ? item.getStatus() : AppointmentStatus.CONFIRMED;
-            pintarEstado(ctx, estado);
+            pintarEstado(ctx, estado, item.getDate());
 
             // Los botones sólo aparecen si la cita admite acción: una ya atendida no
             // necesita que se le vuelva a preguntar, y una cancelada tampoco.
-            boolean accionable = estado.sePuedeAtender() && acciones != null;
+            //
+            // Y además la fecha tiene que haber llegado. Antes sólo se miraba el estado,
+            // así que la cita de MAÑANA (que también está «Confirmada») mostraba los
+            // botones: el médico la cerraba y quedaba «Atendida» sin haber ocurrido. En
+            // el día futuro se muestra «Programada» y no se ofrece cerrarla.
+            boolean futura = !AppointmentStatus.esHoyOAntes(item.getDate(), hoyIso());
+            boolean accionable = estado.sePuedeAtender() && !futura && acciones != null;
             int visibilidad = accionable ? View.VISIBLE : View.GONE;
             if (btnAtendida != null) {
                 btnAtendida.setVisibility(visibilidad);
@@ -274,6 +280,37 @@ public class AgendaDoctorAdapter extends RecyclerView.Adapter<RecyclerView.ViewH
             }
         }
 
+        /** Fecha de hoy en {@code yyyy-MM-dd}, para decidir si la cita ya ocurrió. */
+        @NonNull
+        private static String hoyIso() {
+            return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+        }
+
+        /**
+         * Pinta la etiqueta de estado.
+         * <p>
+         * <b>Novedad v6.5.</b> Para una cita de un día futuro se muestra
+         * <b>«Programada»</b> en lugar de «Confirmada». Así la agenda no puede dar a
+         * entender que una cita futura ya se atendió: lo que se lee en la tarjeta es el
+         * estado real del ciclo de vida (falta que llegue el día).
+         */
+        private void pintarEstado(Context ctx, AppointmentStatus status, String fecha) {
+            if (status == AppointmentStatus.CONFIRMED
+                    && !AppointmentStatus.esHoyOAntes(fecha, hoyIso())) {
+                tvStatus.setText(R.string.status_programada);
+                tvStatus.setTextColor(ContextCompat.getColor(ctx, R.color.status_pending));
+                return;
+            }
+            pintarEstado(ctx, status);
+        }
+
+        /**
+         * Etiqueta según el estado guardado, sin mirar la fecha.
+         * <p>
+         * Se separa del método público para que el caso «Programada» (cita confirmada de
+         * un día futuro) sea una decisión explícita arriba y no una rama escondida dentro
+         * del {@code switch}.
+         */
         private void pintarEstado(Context ctx, AppointmentStatus status) {
             switch (status) {
                 case CANCELLED:

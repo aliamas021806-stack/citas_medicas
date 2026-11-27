@@ -93,6 +93,8 @@
     <string name="status_pending">Pendiente</string>
     <string name="status_attended">Atendida</string>
     <string name="status_no_show">No acudió</string>
+    <!-- Cita confirmada cuya fecha todavía no ha llegado: no se puede cerrar aún. -->
+    <string name="status_programada">Programada</string>
 
     <!-- Perfil -->
     <string name="profile_title">Mi Perfil</string>

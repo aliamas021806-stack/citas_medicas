@@ -6,13 +6,13 @@
 >
 > **Descarga directa del APK, sin cuenta de GitHub y sin Android Studio:**
 >
-> ## 📲 [⬇️ Descargar CitasMedicas-v6.4.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.4.apk)
+> ## 📲 [⬇️ Descargar CitasMedicas-v6.5.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.5.apk)
 >
 > *(enlace directo al binario; la release de GitHub aún no tiene el archivo adjunto)*
 >
-> - **Android 7.0+** · 5.5 MB (5 749 152 bytes) · firmado y listo para instalar
+> - **Android 7.0+** · 5.5 MB (5 750 345 bytes) · firmado y listo para instalar
 > - ✅ **Esta es la versión con Firebase conectado.** La v3.0 es anterior a la integración: no sincroniza nada.
-> - **Se instala encima de la v6.3 sin desinstalar** (mismo certificado de firma).
+> - **Se instala encima de la v6.4 sin desinstalar** (mismo certificado de firma).
 > - **Primero pulsa «Registro»** y crea tu cuenta (nombre, edad, correo y contraseña de **6+ caracteres**).
 >   Después entra con ese correo. Con Firebase activo el login **valida de verdad**: un correo
 >   inventado responde *«No hay ninguna cuenta con ese correo»*.
@@ -32,10 +32,10 @@
 > | **«Conectado a Firebase (citas-medicas-e19ca)»** | ✅ **v6.2, v6.3 o v6.4 — Firebase conectado** |
 > | **«Datos de prueba (sin base de datos)»** | ❌ versión antigua (v3.0 o anterior): vuelve a descargar la última |
 >
-> **Y para confirmar que traes la v6.4** (la que arregla la agenda), haz estas tres
-> comprobaciones:
+> **Y para confirmar que traes la v6.5** (la que arregla la agenda y el cierre de citas),
+> haz estas comprobaciones:
 >
-> | Comprobación | Debe pasar en la v6.4 |
+> | Comprobación | Debe pasar en la v6.5 |
 > |---|---|
 > | Entra con un **médico que tenga citas** | Su agenda **las muestra**. Si el día consultado no tiene, dice **cuántas** hay y **en qué fecha** está la próxima |
 > | El subtítulo de «Mi Agenda» | **No** dice «Firestore no autorizó la consulta» ni «Sin conexión» si el WiFi funciona y la cuenta tiene ficha |
@@ -53,6 +53,81 @@
 > ⚠️ **Tras crear el documento `admin` hay que cerrar sesión y volver a entrar.** El rol
 > se resuelve **al iniciar sesión**, así que la pestaña **Médicos** no aparece hasta
 > entonces.
+
+---
+
+## 🆕 Qué arregla la v6.5
+
+**Una cita de un día futuro ya no se puede marcar como atendida.** La agenda mostraba
+los botones «Marcar como atendida» y «El paciente no acudió» en **todas** las citas
+pendientes, incluidas las de días que aún no han llegado.
+
+| Síntoma que veías | Causa real | Estado |
+|---|---|---|
+| «Hoy 27 marco como atendida a una paciente, ella agenda otra cita para el 29 y me aparece **como atendida**» | Los botones de cierre se mostraban con una condición que **sólo miraba el estado**: una cita de mañana también está `Confirmed`, igual que la de hoy. Al pulsar, la cita futura se guardaba como `Attended` **antes de ocurrir**, y el histórico también filtraba sólo por estado | ✅ **Corregido.** Sólo se cierra lo que ya ha ocurrido (hoy o antes), y una cita futura marcada por error deja de aparecer como atendida |
+
+### 🗓️ La regla, y por qué es así
+
+| Situación | ¿Se puede cerrar? | Por qué |
+|---|---|---|
+| Cita **de hoy**, pendiente | ✅ Sí | Es el uso normal: el médico la cierra al terminar la consulta |
+| Cita **de ayer**, pendiente | ✅ Sí | Quedó sin cerrar; es justo lo que hay que poder resolver |
+| Cita **de mañana o posterior** | ❌ No | Nadie puede saber todavía si el paciente acudirá. Tampoco tiene sentido decir «no acudió» |
+| Cita cancelada o ya atendida | ❌ No | Ya no hay nada que decidir |
+
+### 🔧 Lo que se cambió
+
+| Pieza | Cambio |
+|---|---|
+| `AppointmentStatus.sePuedeAtenderElDia(fecha, hoy)` *(nuevo)* | La regla en el dominio: estado pendiente **y** fecha no futura. Se compara con cadenas porque en `yyyy-MM-dd` el orden alfabético es el cronológico (sin `java.time`, que exige API 26) |
+| `AppointmentStatus.esHoyOAntes(...)` *(nuevo)* | Una fecha vacía o ilegible **no** se considera futura: mejor permitir cerrar una cita con el dato mal escrito que bloquear al médico |
+| `Appointment.sePuedeCerrarElDia(hoy)` *(nuevo)* | El modelo aplica la regla con su propia fecha |
+| `AgendaDoctorAdapter` | Los botones exigen además que la fecha haya llegado; se limpian en cada `bind` (antes un `RecyclerView` reciclado podía arrastrar el estado de otra fila) |
+| `AgendaDoctorAdapter.pintarEstado` | Una cita confirmada de un día futuro se muestra como **«Programada»**, no «Confirmada»: la tarjeta no puede dar a entender que ya pasó |
+| `FirestoreDoctorAgendaRepository.cambiarEstado` | **Defensa en la capa de datos**: si llega una orden de cerrar una cita futura, se rechaza con un mensaje. No depende de que la interfaz acierte |
+| `FirestoreDoctorAgendaRepository.pendientes / atendidas` | Una cita cerrada con fecha posterior al día consultado no cuenta como histórico: vuelve a las pendientes para poder corregirla |
+
+> 🩹 **Dato reparado en la base real.** La cita del 28 que había quedado `Attended` por
+> este fallo se devolvió a `Confirmed` con el mismo `PATCH` + `updateMask` que usa la app
+> (sólo el campo `status`, sin tocar paciente, fecha ni motivo).
+
+
+**La agenda del médico por fin funciona.** Hasta la v6.3 no fue un problema de datos ni
+de permisos ni de la hora de la cita: **la consulta nunca se enviaba**.
+
+| Síntoma que veías | Causa real | Estado |
+|---|---|---|
+| «En `appointments` la doctora tiene su cita, pero al entrar con su perfil dice **«No tienes citas este día»**, o **«Firestore no autorizó la consulta»**, o **«Sin conexión»** con el WiFi funcionando» | La consulta estaba declarada como `@POST("./{collection}:runQuery")`. Retrofit valida **todos** los `@Path` contra su patrón de travesía de rutas y, si el valor final empieza por `./`, lanza `IllegalArgumentException: @Path parameters shouldn't perform path traversal` **antes de enviar nada**. Como el `./` estaba en la plantilla, fallaba **siempre**. Y la ruta resultante (`documents/appointments:runQuery`) tampoco era la de la API | ✅ **Corregido.** La petición sale con la URL correcta y devuelve `200` con la cita |
+
+### 🔍 Por qué nunca funcionó
+
+1. Para evitar un `Malformed URL` con los dos puntos, alguien puso `./` delante de la
+   ruta. En la **API de Auth** eso es correcto, porque esas rutas **no llevan `@Path`**.
+2. Pero `runQuery` **sí** lleva `@Path("collection")`, y Retrofit comprueba el valor ya
+   sustituido: `"./appointments:runQuery"` empieza por `./` → excepción.
+3. La excepción ocurría al **construir** la petición, no al enviarla, así que el mensaje
+   que llegaba a la pantalla era el texto de la excepción. La app lo interpretaba como
+   permiso denegado o como falta de red, y caía al respaldo local vacío.
+4. Encima, `runQuery` **no cuelga de la colección**: es `documents:runQuery` y la
+   colección viaja en el cuerpo (`structuredQuery.from[].collectionId`).
+
+### 🔧 Lo que se cambió
+
+| Pieza | Cambio |
+|---|---|
+| `FirestoreApi.runQuery` | Pasa a `@POST` + `@Url`, con la URL completa. Sin `@Path` no hay comprobación de travesía que pueda fallar |
+| `FirebaseConfig.firestoreQueryUrl()` *(nuevo)* | Compone `.../databases/(default)/documents:runQuery` en un único sitio |
+| `FirestoreDoctorAgendaRepository` | Usa esa URL; el filtro por `doctorId` sigue siendo una igualdad y el orden se hace en memoria (sin índices) |
+| `avisoDeRed` | Un fallo al **preparar** la petición ya no se anuncia como «sin conexión» |
+| `strings.xml` + `AgendaDoctorFragment` | Tercer texto para ese caso: «No se pudo consultar la agenda en Firestore» |
+| `ConsultaAgendaRestTest` *(nuevo)* | 4 pruebas que **construyen la petición real** con un `Interceptor` de OkHttp y verifican URL, método y cuerpo. Comprobar el texto del fuente **no** habría detectado el fallo |
+
+> ✅ **Verificado contra la base real** con la cuenta `medico.demo02@example.com`:
+> login `200` → `role: doctor`, `doctorId: doc_medico_demo02_example_com` → consulta
+> `200` con **1 cita** (`2026-11-27 16:00`, Sofia Campos, Ginecología, `Confirmed`).
+>
+> ⏰ **La hora de la cita no influye.** La app trae **todas** las citas del médico y
+> filtra el día en memoria, así que una cita de las 16:00 se ve aunque sean las 18:08.
 
 ---
 
@@ -310,9 +385,9 @@ opcional con **Firebase** (Authentication + Cloud Firestore) por REST.
 
 | Archivo | Enlace | Uso |
 |---|---|---|
-| **APK (v6.4)** ✅ | [⬇️ CitasMedicas-v6.4.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.4.apk) | **Instala esta.** Firebase conectado · 5.5 MB |
-| **AAB (v6.4)** | [⬇️ CitasMedicas-v6.4.aab](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.4.aab) | Publicar en Google Play (4.9 MB) |
-| Release v6.2 | [Página de la release](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v6.2) | Versión anterior (sin los arreglos de la v6.3 ni la v6.4) |
+| **APK (v6.5)** ✅ | [⬇️ CitasMedicas-v6.5.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.5.apk) | **Instala esta.** Firebase conectado · 5.5 MB |
+| **AAB (v6.5)** | [⬇️ CitasMedicas-v6.5.aab](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.5.aab) | Publicar en Google Play (4.9 MB) |
+| Release v6.2 | [Página de la release](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v6.2) | Versión anterior (sin los arreglos de la v6.3, v6.4 ni v6.5) |
 | ~~v3.0~~ | [Release v3.0](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v3.0) | ⚠️ **Obsoleta**: sin Firebase, sin sincronización |
 | Todas las versiones | [Releases](https://github.com/aliamas021806-stack/citas_medicas/releases) | Historial de versiones |
 
@@ -322,48 +397,48 @@ opcional con **Firebase** (Authentication + Cloud Firestore) por REST.
 > ℹ️ **¿Por qué el APK se sirve fuera de GitHub?** Los *artifacts* de la pestaña
 > **Actions** exigen cuenta en GitHub y vienen comprimidos en `.zip`. El enlace de esta
 > entrega es una descarga **pública y directa, sin login**; cuando el propietario del
-> repositorio publique la release `v6.4`, el mismo archivo quedará además adjunto en
+> repositorio publique la release `v6.5`, el mismo archivo quedará además adjunto en
 > **[Releases](https://github.com/aliamas021806-stack/citas_medicas/releases)**.
 
-### 🔐 Verificación del APK v6.4
+### 🔐 Verificación del APK v6.5
 
 ```
-Archivo    : CitasMedicas-v6.4.apk
-Bytes      : 5 749 152  (5.5 MB)
-SHA-256    : ebcfa2804de1f0d8cbd0275ea41aba883c83e55be6a1f88b318d68aeb48cbaf9
+Archivo    : CitasMedicas-v6.5.apk
+Bytes      : 5 750 345  (5.5 MB)
+SHA-256    : 462abebe3b4f9b421d7a4408da66d60b9e087ddea77a4a3eb697fbdd6375a2a7
 Firma      : v1 + v2 + v3 (keystore de release)
 Cert SHA256: 3df1af33ce2aae8a300723a6509db9f061df334bad97d8a2e6ae485eff7ec5b4
 Paquete    : com.tuempresa.citasmedicas
-Versión    : 6.4 (versionCode 10)
+Versión    : 6.5 (versionCode 11)
 minSdk     : 24 (Android 7.0+)   ·   targetSdk / compileSdk: 34
 ```
 
 AAB (si vas a publicar en Google Play):
 
 ```
-Archivo    : CitasMedicas-v6.4.aab
-Bytes      : 5 121 837  (4.9 MB)
-SHA-256    : 953f9ca1013a1ad549504963b80af4f8c4db76d2c57f8813e1d9a456d5374a10
+Archivo    : CitasMedicas-v6.5.aab
+Bytes      : 5 122 608  (4.9 MB)
+SHA-256    : 500bdbc5ddb1ecc1f2bbed9961f9818259cb8c5873099606e2e4a997960942a6
 ```
 
-> El certificado es **el mismo de la v6.2**, así que la v6.4 **se instala encima sin
+> El certificado es **el mismo de la v6.2**, así que la v6.5 **se instala encima sin
 > desinstalar** y conserva los datos de la app.
 
 Para comprobar que la descarga no se ha corrompido:
 
 ```bash
 # Windows (PowerShell)
-Get-FileHash CitasMedicas-v6.4.apk -Algorithm SHA256
+Get-FileHash CitasMedicas-v6.5.apk -Algorithm SHA256
 
 # macOS / Linux
-shasum -a 256 CitasMedicas-v6.4.apk
+shasum -a 256 CitasMedicas-v6.5.apk
 ```
 
-El resultado debe empezar por `ebcfa280…`.
+El resultado debe empezar por `462abebe…`.
 
 > ⚠️ **Ojo con versiones anteriores.** Si tu archivo pesa exactamente
-> **5 748 619 bytes** y su hash empieza por `171b4416…`, **es la v6.3** (le falta esta
-> corrección). La **v6.2** pesaba 5 742 195 bytes (hash `497dda5d…`).
+> **5 749 152 bytes** y su hash empieza por `ebcfa280…`, **es la v6.4** (le falta esta
+> corrección). La **v6.3** pesaba 5 748 619 bytes (hash `171b4416…`).
 > Compara siempre el **tamaño y el hash juntos**, y confirma dentro de la app
 > (Perfil → pestaña «Médicos» si eres admin, o «Mi Agenda» si eres médico).
 
@@ -534,16 +609,17 @@ limpio con **JDK 21** y **Android SDK 34**:
 | Comprobación | Resultado |
 |---|---|
 | Compilación (`assembleDebug` / `assembleRelease` / `bundleRelease`) | ✅ **BUILD SUCCESSFUL** |
-| Pruebas automatizadas | ✅ **314 tests · 0 fallos · 0 errores** |
+| Pruebas automatizadas | ✅ **326 tests · 0 fallos · 0 errores** |
 | Android Lint | ✅ **0 errores** (sólo avisos de recursos sin usar y de layouts de tablet) |
 | Archivos Kotlin (`.kt` / `.kts`) | ✅ **0** — proyecto 100% Java |
-| APK release | 5.5 MB (5 749 152 bytes) · firmado · instalable |
-| AAB release | 4.9 MB (5 121 837 bytes) |
+| APK release | 5.5 MB (5 750 345 bytes) · firmado · instalable |
+| AAB release | 4.9 MB (5 122 608 bytes) |
 
 ### 🧪 Pruebas incluidas
 
 | Clase | Tests | Qué cubre |
 |---|---|---|
+| `CitaFuturaNoSeCierraTest` | 12 | **La corrección de la v6.5**: reproduce el caso reportado (cita de hoy atendida + cita del 29) y comprueba que una cita de un día futuro **no** se puede cerrar, que la de ayer pendiente **sí** se puede, y que una cita futura cerrada por error deja de aparecer en el histórico y vuelve a las pendientes. Se verificó que las pruebas fallan con la regla antigua |
 | `ConsultaAgendaRestTest` | 4 | **La corrección de la v6.4**: construye la petición **real** con un `Interceptor` de OkHttp (sin red) y comprueba que la URL es `documents:runQuery`, que el método es `POST` y que la colección viaja en el cuerpo. Comprobar el texto del fuente **no** detectaba el fallo: la declaración parecía correcta y la excepción surgía al armar la petición |
 | `ExpedienteYAgendaTest` | 13 | **Las dos correcciones de la v6.3**: el expediente no se degrada con un inicio de sesión vacío y se repara si el documento quedó en blanco; `aCampos` deja de enviar campos vacíos que borrarían lo que ya hay; la fecha de la cita se normaliza desde cualquier formato; un 401/403 por credencial se detecta para renovar el token en lugar de mostrarse como agenda vacía; y un fallo de red se explica como tal, no como falta de permisos |
 | `FirebaseRestTest` | 34 | **Capa Firebase por REST**: modo mock por defecto sin credenciales, mapeo de documentos de Firestore (enteros como texto, campos ausentes, rutas completas), construcción del JSON de escritura, y verificación de que **no se añade ningún SDK** (0 Kotlin) |
@@ -701,6 +777,25 @@ npx firebase emulators:exec --only firestore --project citas-medicas-e19ca \
 Incluye las instrucciones para crear el **primer administrador** (paso manual, una
 sola vez: si la app pudiera crear admins, cualquiera con la API key pública —que es
 pública por diseño— se haría admin).
+
+#### 🆕 Novedades de la v6.5 — una cita futura no se puede cerrar
+
+La v6.4 hizo que la agenda **viera** las citas. La v6.5 corrige lo que se podía hacer
+con ellas: se cerraban citas que **todavía no habían ocurrido**.
+
+| Lo que pasaba | Por qué | Cómo queda |
+|---|---|---|
+| El médico marca como atendida la cita de hoy; la paciente agenda otra para dentro de dos días y **esa también aparece como atendida** | Los botones se mostraban con `estado.sePuedeAtender()`, que **sólo** mira el estado. Una cita de mañana está `Confirmed` igual que la de hoy, así que ofrecía cerrarla | Los botones exigen **además** que la fecha ya haya llegado |
+| Una cita del 29 cerrada el 27 aparecía en «Ya atendidas» | El histórico filtraba por estado, sin mirar la fecha | Se excluye del histórico y vuelve a las pendientes, donde se puede corregir |
+| La tarjeta de una cita de mañana decía «Confirmada» | Se pintaba el estado guardado, que es correcto pero ambiguo | Dice **«Programada»**: falta que llegue el día |
+
+**La regla, en una línea:** se cierra lo que ya ha ocurrido (**hoy o antes**). Una cita
+de ayer pendiente se sigue pudiendo cerrar, porque ése es justo el caso que hay que
+resolver; una de mañana, no.
+
+> 🛡️ **Dos capas.** La interfaz no muestra el botón **y** la capa de datos rechaza la
+> orden con un mensaje si llegara igualmente. Así el fallo no puede reaparecer por una
+> pantalla nueva que olvide comprobarlo.
 
 #### 🆕 Novedades de la v6.4 — la agenda del médico, arreglada de raíz
 

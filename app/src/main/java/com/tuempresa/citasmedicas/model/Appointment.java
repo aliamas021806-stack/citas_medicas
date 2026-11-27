@@ -1,5 +1,7 @@
 package com.tuempresa.citasmedicas.model;
 
+import androidx.annotation.Nullable;
+
 import java.io.Serializable;
 import java.util.Objects;
 
@@ -89,6 +91,25 @@ public class Appointment implements Serializable {
 
     public boolean isCancellable() {
         return status == AppointmentStatus.CONFIRMED || status == AppointmentStatus.PENDING;
+    }
+
+    /**
+     * ¿Esta cita ya se puede cerrar como atendida (o como inasistencia)?
+     * <p>
+     * <b>Por qué no basta el estado.</b> Una cita de mañana está {@code Confirmed},
+     * igual que la de hoy, así que mirar sólo el estado dejaba marcar como atendida una
+     * cita que <b>todavía no ha ocurrido</b>. Eso es lo que se reportó: el médico cerró
+     * la consulta del 27 y la recién agendada para el 28 apareció como «Atendida»
+     * también, sin haber pasado por consulta.
+     * <p>
+     * Se permite cerrar lo de <b>hoy o de días anteriores</b> (una cita pendiente de ayer
+     * es justo lo que hay que poder resolver) y se bloquea lo de días futuros.
+     *
+     * @param hoy fecha actual en {@code yyyy-MM-dd}
+     */
+    public boolean sePuedeCerrarElDia(@Nullable String hoy) {
+        AppointmentStatus estado = status != null ? status : AppointmentStatus.CONFIRMED;
+        return estado.sePuedeAtenderElDia(date, hoy);
     }
 
     @Override
