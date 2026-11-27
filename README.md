@@ -6,7 +6,9 @@
 >
 > **Descarga directa del APK, sin cuenta de GitHub y sin Android Studio:**
 >
-> ## 📲 [⬇️ Descargar CitasMedicas-v6.2.apk](https://github.com/aliamas021806-stack/citas_medicas/releases/download/v6.2/CitasMedicas-v6.2.apk)
+> ## 📲 [⬇️ Descargar CitasMedicas-v6.2.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.2.apk)
+>
+> *(enlace directo al binario; la release de GitHub aún no tiene el archivo adjunto)*
 >
 > - **Android 7.0+** · 5.5 MB (5 742 195 bytes) · firmado y listo para instalar
 > - ✅ **Esta es la versión con Firebase conectado.** La v3.0 es anterior a la integración: no sincroniza nada.
@@ -85,6 +87,66 @@ completa su información al crear la cuenta → todo queda vinculado.**
 > ⚠️ **Las reglas de Firestore cambiaron.** La v6.2 necesita la versión nueva de
 > [`firestore.rules`](firestore.rules) publicada en **Firebase Console → Firestore
 > Database → Reglas**. Sin ese cambio, el médico seguirá recibiendo 403 en su agenda.
+
+
+## 🧪 Flujo completo verificado contra la base de datos real (v6.2)
+
+Las pruebas siguientes se ejecutaron **contra el proyecto `citas-medicas-e19ca`**, con las
+mismas llamadas REST que hace la app (Identity Toolkit + `firestore.googleapis.com`), y con
+las reglas de producción publicadas. No es una simulación: los documentos existen.
+
+> ℹ️ **Nota sobre el emulador Android:** este entorno de desarrollo no tiene `/dev/kvm` ni
+> imágenes de sistema, así que el emulador no puede arrancar. Por eso el flujo se validó
+> llamada por llamada contra Firebase real, que es lo que en última instancia decide si la
+> app funciona (el cliente no puede saltarse las reglas).
+
+### Cuentas de prueba
+
+| Rol | Correo | Contraseña |
+|---|---|---|
+| Administrador | `admin.demo01@example.com` | `123456` |
+| Médico | `medico.demo01@example.com` | `MedicoDemo#2026!` |
+| Paciente | `paciente.demo01@example.com` | `PacienteDemo#2026!` |
+
+### Resultado paso a paso
+
+| # | Paso | Resultado |
+|---|---|---|
+| 1 | El administrador inicia sesión | HTTP 200 · `/users/{uid}` con `role: "admin"` |
+| 2 | El administrador completa su ficha | PATCH 200 · nombre y teléfono guardados · **el rol sigue siendo `admin`** |
+| 3 | Alta del médico desde la app | PATCH 200 · ficha *invitada* (`userId: ""`) con `specialtyId: "esp_06"` real |
+| 4 | El paciente se registra | POST 200 · `/users/{uid}` nace con `role: "patient"` |
+| 5 | El paciente pide cita | POST 200 · cita con `ownerId` y `doctorId` correctos |
+| 6 | **El paciente intenta hacerse médico** | **HTTP 403 · bloqueado** · tampoco puede leer la agenda de la médica |
+| 7 | El médico se registra con el correo del alta | 200 · cuenta creada |
+| 8 | La app vincula la cuenta con su ficha | `userId` reclamado (200) · `/users` pasa a `role: "doctor"` + `doctorId` (200) |
+| 9 | **¿El médico lee su agenda?** | **HTTP 200 · 1 cita recibida desde Firestore** ← aquí fallaba antes |
+| 10 | El médico completa su ficha | 200 · teléfono, consultorio, reseña y tarifa guardados |
+| 11 | El médico marca la cita como atendida | 200 · `status: "Completed"` |
+
+### Aislamiento entre roles (lo que tu pregunta sobre `users` y `role`)
+
+`users` **es** la colección de ingresos: una fila por cuenta, y `role` decide a qué se
+traduce. No hay una colección por rol; `role` + `doctorId` son la llave que usan las reglas.
+
+| Prueba | HTTP | Citas |
+|---|---|---|
+| Médico consulta **su** agenda | 200 | 1 |
+| Paciente consulta **sus** citas | 200 | 1 |
+| Paciente intenta la agenda del médico | **403** | — |
+| Administrador consulta la agenda del médico | 200 | 1 |
+| Administrador ve todas las citas | 200 | 1 |
+
+### Estado final de la base de datos
+
+```
+users: 4        1 admin · 1 doctor (con doctorId) · 1 patient · 1 admin del profesor
+doctors: 11     ★ Ana Suárez · Medicina General · 35 años · tel +34 600 333 444
+                   email medico.demo01@example.com · userId vinculado
+specialties: 8  catálogo intacto
+appointments: 1 2026-11-28 12:00 · Paciente Demo → Ana Suárez · Completed
+patients: 0     correcto: el médico ya no genera expediente de paciente
+```
 
 ---
 
