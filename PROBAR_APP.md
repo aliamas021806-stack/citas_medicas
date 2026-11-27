@@ -12,31 +12,39 @@ necesidad de Android Studio, sin emulador y sin conocimientos técnicos.
 
 **Descarga directa (no hace falta cuenta de GitHub):**
 
-### 👉 [Descargar CitasMedicas-v6.2.apk](https://github.com/aliamas021806-stack/citas_medicas/releases/download/v6.2/CitasMedicas-v6.2.apk)
+### 👉 [Descargar CitasMedicas-v6.3.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.3.apk)
 
-- Tamaño: **5.5 MB** (5 727 949 bytes)
-- Versión: **6.2** (versionCode 8)
+- Tamaño: **5.5 MB** (5 748 619 bytes)
+- Versión: **6.3** (versionCode 9)
 - Requisito: **Android 7.0 o superior** (API 24+)
 - Firmado con certificado de release ✅
+- **Se instala encima de la v6.2 sin desinstalar** (mismo certificado de firma)
 
-> 🆕 **Esta es la v6.2.** Corrige cinco fallos reportados con datos reales y añade la
-> ficha profesional del médico. Detalle completo en el [README](README.md#-qué-arregla-la-v62).
-> Las novedades de la v6.1 siguen aquí:
+> 🆕 **Esta es la v6.3.** Arregla los dos fallos que reportaste sobre la v6.2 y **no
+> toca nada de la ficha del médico**, que ya estaba correcta. Detalle completo en el
+> [README](README.md#-qué-arregla-la-v63).
 >
-> 1. **La agenda del médico separa lo que falta de lo atendido**, con botones
->    «Marcar como atendida» y «El paciente no acudió».
-> 2. **El registro pregunta si creas una cuenta de Paciente o de Médico.**
+> 1. **Los datos del paciente ya no se pierden.** Antes, al entrar y salir varias
+>    veces, el `fullName` quedaba vacío y el expediente (edad, teléfono, grupo
+>    sanguíneo, aseguradora, alergias) aparecía en blanco aunque lo hubieras escrito
+>    al crear la cuenta. Ahora una lectura **nunca** puede empeorar lo guardado, y los
+>    documentos ya dañados **se reparan solos** al abrir el perfil.
+> 2. **La agenda del médico ya no oculta citas.** Si la doctora Carmen tiene una cita
+>    en `appointments`, al entrar con su perfil **la verá**. Antes, un token caducado
+>    o una fecha en otro formato se mostraban como «no tienes citas» o «sin conexión».
+>
+> Las novedades de la v6.2 y v6.1 siguen aquí: ficha profesional del médico, agenda
+> con **pendientes / ya atendidas**, y el registro que pregunta **Paciente o Médico**.
 >
 > Para confirmarlo dentro de la app: si eres **administrador** verás la pestaña
 > **«Médicos»**; si eres **médico**, **«Mi Agenda»** con las dos secciones. Un paciente
 > ve Doctores · Mis Citas · Perfil.
 
 > ⚠️ **La v3.0 está obsoleta.** Es anterior a la integración de Firebase: no
-> sincroniza las citas con la base de datos. Descarga siempre la **v6.2**.
+> sincroniza las citas con la base de datos. Descarga siempre la **v6.3**.
 
 > Si prefieres ver todas las versiones, entra en
-> [Releases](https://github.com/aliamas021806-stack/citas_medicas/releases) o en la
-> [página de la release v6.2](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v6.2).
+> [Releases](https://github.com/aliamas021806-stack/citas_medicas/releases).
 
 ---
 
@@ -59,7 +67,7 @@ Toca **"Instalar de todas formas"**.
 Con el teléfono conectado por USB y la *Depuración USB* activada:
 
 ```bash
-adb install CitasMedicas-v6.2.apk
+adb install CitasMedicas-v6.3.apk
 ```
 
 ---
@@ -124,7 +132,7 @@ Una vez has iniciado sesión, todo lo que sigue funciona **aunque te quedes sin 
 - **Aquí puedes comprobar la versión:** bajo tu correo hay una etiqueta gris.
   Debe decir **«Conectado a Firebase (citas-medicas-e19ca)»**.
   Si dice **«Datos de prueba (sin base de datos)»**, tienes instalada una versión
-  antigua (v3.0 o anterior): desinstálala e instala la **v6.2**.
+  antigua (v3.0 o anterior): desinstálala e instala la **v6.3**.
 - Los contadores muestran **citas próximas** y **total**.
 - 🆕 **Y confirma el rol**: si eres **administrador** debe aparecer la pestaña
   **«Médicos»** en la barra inferior; si eres **médico**, **«Mi Agenda»**.
@@ -165,25 +173,28 @@ Una vez has iniciado sesión, todo lo que sigue funciona **aunque te quedes sin 
 
 Si quieres comprobar que el archivo descargado es exactamente el que generó la CI:
 
-**SHA-256** (APK de la release `v6.2`):
+**SHA-256** (APK de la `v6.3`):
 
 ```
-497dda5d608f44cb8e390058ad9e8a761de9453f71ca894e1323ef6edd3a5189
+171b4416efb7afe171aa56764f82ee57b250ca4b7f3bb56e01989e8af767bdf1
 ```
 
-Tamaño exacto: **5 742 195 bytes** (5.5 MB).
+Tamaño exacto: **5 748 619 bytes** (5.5 MB).
 
 Comprobar en Linux/macOS:
 
 ```bash
-sha256sum CitasMedicas-v6.2.apk
+sha256sum CitasMedicas-v6.3.apk
 ```
 
 En Windows (PowerShell):
 
 ```powershell
-Get-FileHash CitasMedicas-v6.2.apk -Algorithm SHA256
+Get-FileHash CitasMedicas-v6.3.apk -Algorithm SHA256
 ```
+
+> ⚠️ Si el resultado empieza por `497dda5d…` y el archivo pesa 5 742 195 bytes, es la
+> **v6.2** antigua: vuelve a descargar el enlace de arriba.
 
 Los dos valores deben coincidir.
 
@@ -257,7 +268,7 @@ El APK queda en `app/build/outputs/apk/release/app-release.apk`.
 
 ---
 
-## 👨‍⚕️ Portal del médico y alta de médicos (novedad v6.0, ampliado en v6.2)
+## 👨‍⚕️ Portal del médico y alta de médicos (novedad v6.0, ampliado en v6.2 y v6.3)
 
 La app ahora tiene **tres roles** y cada uno ve una cosa distinta:
 
@@ -312,6 +323,16 @@ aterriza directamente en **Mi Agenda** con las citas que le hayan reservado.
 > contraseña. Crear contraseñas por otros es un riesgo de seguridad y además queda
 > registrado en los logs.
 
+### 🆕 v6.3 — Los dos fallos de esta ronda, corregidos
+
+| Lo que veías | Qué pasaba de verdad | Cómo comprobarlo en la v6.3 |
+|---|---|---|
+| Al crear la cuenta los datos se ven bien, pero al 3.º o 4.º intento el **`fullName` queda vacío** y el paciente muestra edad, teléfono, grupo sanguíneo, aseguradora y alergias **en blanco** | El login **no devuelve el expediente**. La app guardaba esa sesión vacía y luego enviaba esos campos vacíos a Firestore, **borrando** lo que ya había. Con `updateMask`, un campo ausente no se toca — así que la regla ahora es **no enviar nunca un campo vacío** | Entra y sal 4 veces con la misma cuenta: el nombre y el expediente **siguen completos**. Y si un documento ya estaba dañado, se **repara** al abrir **Perfil** |
+| La doctora **Carmen tiene una cita** en `appointments`, pero al entrar con su perfil la app dice **«no tienes citas»** (o «sin conexión») | Tres causas distintas se mostraban igual: token **caducado** (401/403), **fecha** de la cita en otro formato (`timestampValue`, milisegundos, `dd/MM/yyyy`) y la cita existente en **otro día**. La caducidad además se medía con el **reloj del móvil** | La agenda de Carmen **muestra su cita**. Si la cita es de otro día, la app lo dice con el número de citas y la fecha; si falla la red, lo dice como **fallo de red**, no como agenda vacía |
+
+**La ficha del médico no se ha tocado:** teléfono, consultorio, reseña, tarifa y
+`specialtyId` se comportan **exactamente igual que en la v6.2**, que ya funcionaba bien.
+
 ### 🆕 v6.2 — Los cinco fallos que reportaste, corregidos
 
 Todos compartían la misma raíz: al iniciar sesión la app **reescribía el documento de rol**
@@ -362,6 +383,7 @@ con ese correo, para que entres directo en **Mi Agenda**.
 | Lo que ves | Qué pasa | Solución |
 |---|---|---|
 | **«No se pudo leer tu agenda»** (v6.2) o «No tienes citas» (v6.0) | **No existe tu ficha en `doctors`**, así que Firestore devuelve 403 | Que el admin te dé de alta en **Médicos** con **tu mismo correo** |
+| **«Tienes N citas, pero no en este día»** (v6.3) | La cita **existe**, pero no está en el día que estás mirando | Toca la fecha que te indica la app, o cambia de día en el calendario |
 | **«No tienes citas este día»** y la cita existe | El `doctorId` de la cita **no coincide** con el id de tu ficha | Abre la cita en Firestore: su `doctorId` debe ser el id del documento de tu ficha |
 
 > 🕐 **No es un problema de hora.** La agenda trae todas las citas del médico y filtra

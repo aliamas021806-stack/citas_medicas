@@ -6,19 +6,20 @@
 >
 > **Descarga directa del APK, sin cuenta de GitHub y sin Android Studio:**
 >
-> ## 📲 [⬇️ Descargar CitasMedicas-v6.2.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.2.apk)
+> ## 📲 [⬇️ Descargar CitasMedicas-v6.3.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.3.apk)
 >
 > *(enlace directo al binario; la release de GitHub aún no tiene el archivo adjunto)*
 >
-> - **Android 7.0+** · 5.5 MB (5 742 195 bytes) · firmado y listo para instalar
+> - **Android 7.0+** · 5.5 MB (5 748 619 bytes) · firmado y listo para instalar
 > - ✅ **Esta es la versión con Firebase conectado.** La v3.0 es anterior a la integración: no sincroniza nada.
+> - **Se instala encima de la v6.2 sin desinstalar** (mismo certificado de firma).
 > - **Primero pulsa «Registro»** y crea tu cuenta (nombre, edad, correo y contraseña de **6+ caracteres**).
 >   Después entra con ese correo. Con Firebase activo el login **valida de verdad**: un correo
 >   inventado responde *«No hay ninguna cuenta con ese correo»*.
 > - ⚠️ **Necesitas internet para registrarte o iniciar sesión** (Firebase valida de verdad).
 >   Una vez dentro, la app **sigue funcionando sin conexión**: las citas se guardan en
 >   SQLite y el catálogo se sirve desde el respaldo local.
-> - 📄 Guía extendida: **[PROBAR_APP.md](PROBAR_APP.md)** · 🏷️ [Página de la release v6.2](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v6.2)
+> - 📄 Guía extendida: **[PROBAR_APP.md](PROBAR_APP.md)** · 🏷️ [Releases del repositorio](https://github.com/aliamas021806-stack/citas_medicas/releases)
 >
 > 🔥 **¿Quieres conectar tu base de datos de Firebase?** → **[CONECTAR_FIREBASE.md](CONECTAR_FIREBASE.md)**
 >
@@ -28,12 +29,19 @@
 >
 > | Lo que muestra Perfil | Qué versión tienes |
 > |---|---|
-> | **«Conectado a Firebase (citas-medicas-e19ca)»** | ✅ **v6.2 — la correcta** |
-> | **«Datos de prueba (sin base de datos)»** | ❌ versión antigua (v3.0 o anterior): vuelve a descargar la v6.2 |
+> | **«Conectado a Firebase (citas-medicas-e19ca)»** | ✅ **v6.2 o v6.3 — la correcta** |
+> | **«Datos de prueba (sin base de datos)»** | ❌ versión antigua (v3.0 o anterior): vuelve a descargar la última |
 >
-> **Y para confirmar que trae las novedades de la v6.2** (agenda separada en pendientes /
-> atendidas y selector Paciente/Médico al registrarse), mira la **barra inferior**, que
-> cambia según tu rol:
+> **Y para confirmar que trae las novedades de la v6.3** (el expediente ya no se pierde y
+> la agenda del médico no oculta citas), haz estas dos comprobaciones:
+>
+> | Comprobación | Debe pasar en la v6.3 |
+> |---|---|
+> | Cierra sesión y vuelve a entrar **4 veces** con un paciente | El nombre, la edad, el teléfono, el grupo sanguíneo, la aseguradora y las alergias **siguen ahí** |
+> | Abre un día **sin** citas de un médico que **sí** tiene | Dice **cuántas** citas tiene y **en qué fecha** está la próxima (no «no tienes citas») |
+>
+> **Y para confirmar la separación de roles**, mira la **barra inferior**, que cambia
+> según tu rol:
 >
 > | Tu rol | Debe aparecer en la barra inferior | Si NO aparece |
 > |---|---|---|
@@ -44,6 +52,81 @@
 > ⚠️ **Tras crear el documento `admin` hay que cerrar sesión y volver a entrar.** El rol
 > se resuelve **al iniciar sesión**, así que la pestaña **Médicos** no aparece hasta
 > entonces.
+
+---
+
+## 🆕 Qué arregla la v6.3
+
+Esta versión corrige **dos fallos** que aparecieron al usar la app con datos reales, y
+ninguno de los dos estaba en la ficha del médico (eso ya funcionaba y **no se ha tocado**).
+
+| Síntoma que veías | Causa real | Estado |
+|---|---|---|
+| «Al crear la cuenta se ven los datos, pero **al 3.º o 4.º intento se pierden**, queda `fullName` vacío y en `patients` varios atributos en blanco» | El **login no devuelve el expediente** (sólo pide correo y contraseña), y cada inicio de sesión lo sobrescribía con vacíos. Después ese vacío se copiaba a `patients` | ✅ **Corregido.** Un dato en blanco ya **nunca** sustituye a uno que existe |
+| «En `appointments` la doctora Carmen tiene cita, pero al entrar con su perfil me dice que **no tiene citas**» | El token se validaba con el **reloj del teléfono**; si va desfasado, Firestore lo rechazaba y el `401` se trataba como «sin conexión», mostrando una agenda vacía | ✅ **Corregido.** Se renueva el token y se reintenta; nunca más se dice «no tienes citas» si las hay |
+
+### 🧬 Bug A — por qué se perdían los datos del paciente
+
+El fallo no estaba en Firestore, estaba en **el orden de las escrituras**:
+
+1. El formulario de **acceso** sólo pide correo y contraseña, así que Firebase devuelve un
+   `User` con teléfono, edad, grupo sanguíneo, aseguradora y alergias **en blanco**.
+2. `SessionManager.saveSession` guardaba ese `User` **tal cual**, encima de lo que ya había.
+   Resultado: cada inicio de sesión **borraba** el expediente del teléfono.
+3. El perfil se pintaba desde la sesión → aparecía en blanco.
+4. Acto seguido se subía ese estado vacío a `patients` → **también se borraba en la nube**.
+
+Un solo inicio de sesión bastaba para destruirlo de forma permanente. Por eso se veía
+«al principio sí, luego ya no».
+
+**Lo que se hizo:**
+
+| Pieza | Cambio |
+|---|---|
+| `SessionManager.saveSession` | Escribe sólo los campos con contenido; `age = 0` significa «no la sé», no «tiene cero años» |
+| `FirestorePatientRepository.aCampos` | Sólo envía los campos con valor. Como el `PATCH` va con `updateMask`, **omitir un campo ya no lo borra** |
+| `RepositoryProvider.guardarExpediente` | Rechaza expedientes sin nombre y admite un `Patient` **ya fusionado** |
+| `ExpedienteMerge` *(nuevo)* | Fusiona el documento remoto con la sesión: si sólo un lado tiene el dato, se usa ese; si ambos lo tienen, gana el servidor |
+| `ProfileFragment` | **Lee** `/patients/{uid}` → **fusiona** → **pinta lo fusionado** → **sólo guarda si aporta algo** |
+| `FirestoreUserRepository` | Deja de escribir `fullName: ""` y **repara** los documentos que ya quedaron vacíos |
+
+> ✅ **Los documentos ya dañados se reparan solos:** basta abrir el perfil una vez con la
+> v6.3. La app recupera el nombre de la sesión, lo fusiona con lo que haya en la nube y
+> reescribe lo que faltaba.
+
+### 📅 Bug B — por qué la doctora Carmen «no tenía citas»
+
+Comprobado contra la base real: la consulta `doctorId == doc_medico_demo02_example_com`
+**devuelve `200` con su cita**. El `doctorId` de la cita coincide exactamente con el de su
+ficha, así que las reglas de seguridad no eran el problema.
+
+Lo que fallaba era el camino hasta esa consulta:
+
+- La app decidía si el token seguía vigente leyendo su `exp` **con el reloj del teléfono**.
+  Si el reloj va adelantado o atrasado, cree que el token sirve cuando Firestore ya lo
+  rechaza.
+- Ese rechazo (`401`/`403`) se trataba **en silencio** como «sin conexión» y se caía al
+  respaldo local vacío → **«No tienes citas este día»**, que era falso.
+
+**Lo que se hizo:**
+
+| Pieza | Cambio |
+|---|---|
+| `FirebaseSession.forzarRenovacion` *(nuevo)* | Permite pedir un token nuevo aunque el guardado parezca vigente |
+| `FirestoreDoctorAgendaRepository` | Si el servidor rechaza la credencial, **renueva el token y reintenta una vez**. Si no se puede renovar, lo dice: «Tu sesión ha caducado, cierra sesión y vuelve a entrar» |
+| `FirestoreAppointmentMapper.normalizarFecha` *(nuevo)* | Acepta `yyyy-MM-dd`, ISO con hora, `timestampValue`, epoch y `dd/MM/yyyy`, para que el filtro del día siempre coincida |
+| `DoctorAgendaViewModel.sugerenciaDeOtrasFechas` *(nuevo)* | Si el día está vacío pero hay citas en otras fechas, **avisa con la fecha de la próxima** en lugar de mentir |
+| `AgendaDoctorFragment` | El subtítulo distingue **red**, **permisos** y **datos locales** con textos distintos |
+
+### ✅ Cómo verificar la v6.3
+
+| Paso | Qué debe pasar |
+|---|---|
+| Entra y sal cuatro veces con la cuenta de un **paciente** | El nombre, la edad, el teléfono, el grupo sanguíneo, la aseguradora y las alergias **siguen ahí** |
+| Mira el documento del paciente en la consola | Coincide con lo que se escribió al registrarse; **no** hay atributos en blanco |
+| Entra con una cuenta de **médico** que tenga citas | Su agenda carga desde Firestore y **no** aparece el aviso de «sin conexión» |
+| Abre un día sin citas de un médico que **sí** tiene | Dice **cuántas** citas tiene y **en qué fecha** está la próxima, no «no tienes citas» |
+| La **ficha del médico** (nombre, edad, especialidad, consultorio, teléfono) | **Idéntica a la v6.2**: no se ha modificado |
 
 ---
 
@@ -185,51 +268,60 @@ opcional con **Firebase** (Authentication + Cloud Firestore) por REST.
 
 | Archivo | Enlace | Uso |
 |---|---|---|
-| **APK (v6.2)** ✅ | [⬇️ CitasMedicas-v6.2.apk](https://github.com/aliamas021806-stack/citas_medicas/releases/download/v6.2/CitasMedicas-v6.2.apk) | **Instala esta.** Firebase conectado |
-| **AAB (v6.2)** | [⬇️ CitasMedicas-v6.2.aab](https://github.com/aliamas021806-stack/citas_medicas/releases/download/v6.2/CitasMedicas-v6.2.aab) | Publicar en Google Play (4.9 MB) |
-| Release v6.2 | [Página de la release](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v6.2) | Notas de la versión y verificación del APK |
+| **APK (v6.3)** ✅ | [⬇️ CitasMedicas-v6.3.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.3.apk) | **Instala esta.** Firebase conectado · 5.5 MB |
+| **AAB (v6.3)** | [⬇️ CitasMedicas-v6.3.aab](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.3.aab) | Publicar en Google Play (4.9 MB) |
+| Release v6.2 | [Página de la release](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v6.2) | Versión anterior (sin los dos arreglos de la v6.3) |
 | ~~v3.0~~ | [Release v3.0](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v3.0) | ⚠️ **Obsoleta**: sin Firebase, sin sincronización |
 | Todas las versiones | [Releases](https://github.com/aliamas021806-stack/citas_medicas/releases) | Historial de versiones |
 
 > 📖 Instrucciones detalladas de instalación y recorrido de prueba:
 > **[PROBAR_APP.md](PROBAR_APP.md)** · **[Issue #1 (fijado)](https://github.com/aliamas021806-stack/citas_medicas/issues/1)**
 >
-> ℹ️ **¿Por qué Release y no el artifact de Actions?** Los *artifacts* de la pestaña
-> **Actions** exigen tener cuenta en GitHub y vienen comprimidos en `.zip`. La **Release**
-> es descarga pública, directa y sin login.
+> ℹ️ **¿Por qué el APK se sirve fuera de GitHub?** Los *artifacts* de la pestaña
+> **Actions** exigen cuenta en GitHub y vienen comprimidos en `.zip`. El enlace de esta
+> entrega es una descarga **pública y directa, sin login**; cuando el propietario del
+> repositorio publique la release `v6.3`, el mismo archivo quedará además adjunto en
+> **[Releases](https://github.com/aliamas021806-stack/citas_medicas/releases)**.
 
-### 🔐 Verificación del APK publicado
+### 🔐 Verificación del APK v6.3
 
 ```
-Archivo    : CitasMedicas-v6.2.apk
-Bytes      : 5 727 949  (5.5 MB)
-SHA-256    : 4526dac5518af0617521046b2f58f76d107c474a4e58ed8890c35e0fd21d48ec
+Archivo    : CitasMedicas-v6.3.apk
+Bytes      : 5 748 619  (5.5 MB)
+SHA-256    : 171b4416efb7afe171aa56764f82ee57b250ca4b7f3bb56e01989e8af767bdf1
 Firma      : v1 + v2 + v3 (keystore de release)
 Cert SHA256: 3df1af33ce2aae8a300723a6509db9f061df334bad97d8a2e6ae485eff7ec5b4
 Paquete    : com.tuempresa.citasmedicas
-Versión    : 6.1 (versionCode 7)
+Versión    : 6.3 (versionCode 9)
 minSdk     : 24 (Android 7.0+)   ·   targetSdk / compileSdk: 34
-
-AAB        : CitasMedicas-v6.2.aab
-Bytes      : 5 106 389  (4.9 MB)
-SHA-256    : d95ae3ce90b15748230dbd27cb91c0c5ef36696ab1948c62aa5d0d18c41250e7
 ```
+
+AAB (si vas a publicar en Google Play):
+
+```
+Archivo    : CitasMedicas-v6.3.aab
+Bytes      : 5 121 662  (4.9 MB)
+SHA-256    : ae2776b3938daef7b03adb2cdd52046e4584f91324777f9ccfdc22624708d797
+```
+
+> El certificado es **el mismo de la v6.2**, así que la v6.3 **se instala encima sin
+> desinstalar** y conserva los datos de la app.
 
 Para comprobar que la descarga no se ha corrompido:
 
 ```bash
 # Windows (PowerShell)
-Get-FileHash CitasMedicas-v6.2.apk -Algorithm SHA256
+Get-FileHash CitasMedicas-v6.3.apk -Algorithm SHA256
 
 # macOS / Linux
-shasum -a 256 CitasMedicas-v6.2.apk
+shasum -a 256 CitasMedicas-v6.3.apk
 ```
 
-El resultado debe empezar por `497dda5d…`.
+El resultado debe empezar por `171b4416…`.
 
-> ⚠️ **Ojo con versiones anteriores.** El APK de la **v6.1** pesaba 5 727 949 bytes
-> (hash `4526dac5…`). Si tu archivo pesa exactamente **5 742 195 bytes** y su hash
-> empieza por `497dda5d…`, **es la v6.2**.
+> ⚠️ **Ojo con versiones anteriores.** Si tu archivo pesa exactamente
+> **5 742 195 bytes** y su hash empieza por `497dda5d…`, **es la v6.2** (le falta esta
+> corrección). El APK de la **v6.1** pesaba 5 727 949 bytes (hash `4526dac5…`).
 > Compara siempre el **tamaño y el hash juntos**, y confirma dentro de la app
 > (Perfil → pestaña «Médicos» si eres admin, o «Mi Agenda» si eres médico).
 
@@ -400,16 +492,17 @@ limpio con **JDK 21** y **Android SDK 34**:
 | Comprobación | Resultado |
 |---|---|
 | Compilación (`assembleDebug` / `assembleRelease` / `bundleRelease`) | ✅ **BUILD SUCCESSFUL** |
-| Pruebas automatizadas | ✅ **294 tests · 0 fallos · 0 errores** |
+| Pruebas automatizadas | ✅ **307 tests · 0 fallos · 0 errores** |
 | Android Lint | ✅ **0 errores** (sólo avisos de recursos sin usar y de layouts de tablet) |
 | Archivos Kotlin (`.kt` / `.kts`) | ✅ **0** — proyecto 100% Java |
-| APK release | 5.5 MB (5 742 195 bytes) · firmado · instalable |
-| AAB release | 4.9 MB (5 115 268 bytes) |
+| APK release | 5.5 MB (5 748 619 bytes) · firmado · instalable |
+| AAB release | 4.9 MB (5 121 662 bytes) |
 
 ### 🧪 Pruebas incluidas
 
 | Clase | Tests | Qué cubre |
 |---|---|---|
+| `ExpedienteYAgendaTest` | 13 | **Las dos correcciones de la v6.3**: el expediente no se degrada con un inicio de sesión vacío y se repara si el documento quedó en blanco; `aCampos` deja de enviar campos vacíos que borrarían lo que ya hay; la fecha de la cita se normaliza desde cualquier formato; un 401/403 por credencial se detecta para renovar el token en lugar de mostrarse como agenda vacía; y un fallo de red se explica como tal, no como falta de permisos |
 | `FirebaseRestTest` | 34 | **Capa Firebase por REST**: modo mock por defecto sin credenciales, mapeo de documentos de Firestore (enteros como texto, campos ausentes, rutas completas), construcción del JSON de escritura, y verificación de que **no se añade ningún SDK** (0 Kotlin) |
 | `PortalMedicoTest` | 31 | **Portal del médico y alta de médicos (v6.0/v6.2)**: forma exacta del filtro `runQuery`, filtros por día, navegación de fechas, vinculación de la ficha por `uid` y por correo, y menús/pestañas según el rol |
 | `BusinessLogicTest` | 23 | `AuthValidator` (email, contraseña, edad, login y registro), `AppointmentMapper` (edad preservada), `Doctor.getDisplayName()`, `User` |
@@ -566,6 +659,59 @@ Incluye las instrucciones para crear el **primer administrador** (paso manual, u
 sola vez: si la app pudiera crear admins, cualquiera con la API key pública —que es
 pública por diseño— se haría admin).
 
+#### 🆕 Novedades de la v6.3 — integridad del expediente y agenda fiable
+
+La v6.2 dejó el portal del médico funcionando. La v6.3 arregla **dos fallos que sólo
+aparecen con uso real**: cuando el paciente entra y sale varias veces, y cuando el reloj
+del teléfono no coincide con el del servidor.
+
+**1. Una lectura nunca puede empeorar lo que ya está guardado.** El principio que
+gobierna toda la persistencia desde esta versión:
+
+> Un dato en blanco significa «no lo sé», **nunca** «bórralo».
+
+Se aplica en los tres puntos donde se escribe el expediente:
+
+| Punto | Antes | Ahora |
+|---|---|---|
+| Sesión (`SessionManager`) | Escribía el `User` completo, con sus vacíos | Sólo escribe los campos con contenido |
+| Firestore (`aCampos` + `updateMask`) | Enviaba todos los campos, incluidos los vacíos → el `PATCH` los borraba | Sólo envía los que existen → omitir = no tocar |
+| Perfil (`ProfileFragment`) | Subía la sesión tal cual, sin leer antes | Lee → **fusiona** → pinta lo fusionado → guarda **sólo si mejora algo** |
+
+El resultado práctico: **iniciar sesión ya no puede destruir el expediente**, y los
+documentos que quedaron dañados en versiones anteriores **se reparan solos** al abrir el
+perfil una vez.
+
+**2. La agenda distingue tres causas distintas.** Antes cualquier fallo acababa en el
+mismo mensaje. Ahora cada situación se dice con sus propias palabras:
+
+| Situación | HTTP | Qué se hace | Qué ve el médico |
+|---|---|---|---|
+| Todo bien | 200 | Se pintan las citas | «Citas de hoy, en tiempo real desde Firestore» |
+| Día sin citas, pero hay en otras fechas | 200 | Se calcula la próxima | «Tienes 1 cita en otra fecha, la más próxima el 2026-11-27 a las 16:00» |
+| Token caducado o reloj desfasado | 401 / 403 | **Se renueva el token y se reintenta una vez** | La agenda correcta (o «tu sesión ha caducado, vuelve a entrar») |
+| Cuenta sin ficha vinculada | 403 | Sin reintento | «Firestore no autorizó la consulta» + motivo |
+| Sin red | — | Respaldo local | «No se pudo consultar la agenda en Firestore…» |
+
+> 🕒 **El detalle que rompía la lógica:** la app decidía si el token seguía vigente
+> leyendo su fecha de caducidad **con el reloj del teléfono**. Con el reloj unos minutos
+> desfasado, creía el token válido cuando Firestore ya lo rechazaba; el rechazo se
+> interpretaba como «sin conexión» y la pantalla mostraba una agenda vacía. La cita de la
+> doctora Carmen **sí estaba** en `appointments` — la consulta directa devuelve `200` con
+> su cita — pero la app nunca llegaba a pedirla.
+
+**3. La fecha de la cita se acepta en cualquier formato.** El filtro del día compara
+cadenas (`yyyy-MM-dd`), así que cualquier otra forma hacía que la cita «no existiera»:
+
+| Lo que puede haber en el documento | Antes | Ahora |
+|---|---|---|
+| `"2026-11-27"` | ✅ | ✅ |
+| `"2026-11-27T16:00:00Z"` | ❌ | ✅ se recorta a `2026-11-27` |
+| `timestampValue` de Firestore | ❌ | ✅ |
+| `"1795737600000"` (epoch) | ❌ | ✅ |
+| `"27/11/2026"` (escrito a mano) | ❌ | ✅ |
+
+
 ### ✅ Base de datos real con Firebase — IMPLEMENTADA
 
 La app **ya está conectada** a Firebase (Authentication + Cloud Firestore) por REST,
@@ -697,7 +843,17 @@ explícita que añade `remote_id` sin borrar las citas existentes.
 
 `key.properties` y `citasmedicas-release.jks` se incluyen en el repositorio **a
 propósito y solo como demostración**, para que GitHub Actions pueda generar un APK de
-release instalable sin configurar secretos.
+release instalable sin configurar secretos (el workflow
+[`.github/workflows/android.yml`](.github/workflows/android.yml) ejecuta
+`assembleRelease` y `bundleRelease` sin secretos añadidos).
+
+- Gradle los busca en la **raíz del proyecto** (`rootProject.file(...)`), no dentro de
+  `android/`.
+- Si `key.properties` **no existe**, `hasReleaseSigning` es `false` y el build cae a la
+  keystore de **debug**: la compilación nunca falla, pero ese APK no sirve para
+  publicar. Por eso el APK publicado se verifica siempre con `sha256sum` y con
+  `apksigner verify` (huella `3D:F1:AF:33…`, la misma de la v6.2, y de ahí que la v6.3
+  se instale encima sin desinstalar).
 
 **En un proyecto real NO se debe subir la keystore:** guárdala de forma segura y
 expón sus valores como *GitHub Secrets*.

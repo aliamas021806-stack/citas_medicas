@@ -89,12 +89,16 @@ public final class ExpedienteMerge {
                     : (remoto != null ? remoto.getPhone() : ""));
         }
 
-        // ── campos clínicos: no están en la sesión del login, así que se conservan
-        //    del remoto si existen; si el documento se guardó vacío, quedan vacíos pero
-        //    ya no borran nada más.
-        salida.setBloodType(remoto != null ? remoto.getBloodType() : "");
-        salida.setInsurance(remoto != null ? remoto.getInsurance() : "");
-        salida.setAllergies(remoto != null ? remoto.getAllergies() : "");
+        // ── campos clínicos ──
+        // Ojo: el registro SÍ los trae en la sesión (el paciente los escribe en el
+        // formulario), aunque el login no. Por eso se fusionan igual que el resto: si el
+        // documento remoto quedó vacío, se recuperan de la sesión.
+        salida.setBloodType(elegir(remoto != null && remoto.tieneCampo("bloodType"),
+                remoto != null ? remoto.getBloodType() : null, sesion.getBloodType()));
+        salida.setInsurance(elegir(remoto != null && remoto.tieneCampo("insurance"),
+                remoto != null ? remoto.getInsurance() : null, sesion.getInsurance()));
+        salida.setAllergies(elegir(remoto != null && remoto.tieneCampo("allergies"),
+                remoto != null ? remoto.getAllergies() : null, sesion.getAllergies()));
 
         // ── el resto de campos del expediente (los que no edita la app) ──
         if (remoto != null) {
@@ -135,7 +139,39 @@ public final class ExpedienteMerge {
         if (!isBlank(fusionado.getPhone()) && isBlank(remoto.getPhone())) {
             return true;   // repara un teléfono perdido
         }
+        // Los campos clínicos también se reparan: si el documento los perdió y la sesión
+        // los conserva (el registro sí los envía), hay que volver a escribirlos.
+        if (!isBlank(fusionado.getBloodType()) && isBlank(remoto.getBloodType())) {
+            return true;
+        }
+        if (!isBlank(fusionado.getInsurance()) && isBlank(remoto.getInsurance())) {
+            return true;
+        }
+        if (!isBlank(fusionado.getAllergies()) && isBlank(remoto.getAllergies())) {
+            return true;
+        }
         return false;
+    }
+
+    /**
+     * Elige entre el valor del servidor y el de la sesión.
+     * <p>
+     * Regla única de toda la fusión: un dato que existe nunca se sustituye por uno
+     * vacío. Si el servidor lo tiene, manda (es la fuente de verdad entre dispositivos);
+     * si no, se usa el de la sesión para no dejarlo en blanco.
+     *
+     * @param remotoTiene {@code true} si el documento remoto traía el campo con valor
+     */
+    @NonNull
+    private static String elegir(boolean remotoTiene, @Nullable String remoto,
+                                 @Nullable String sesion) {
+        if (remotoTiene && !isBlank(remoto)) {
+            return remoto;
+        }
+        if (!isBlank(sesion)) {
+            return sesion;
+        }
+        return remoto != null ? remoto : "";
     }
 
     private static boolean isBlank(@Nullable String s) {
