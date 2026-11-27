@@ -123,6 +123,11 @@ public class FirestorePatientRepository implements IPatientRepository {
         final String id = patient.getId().trim();
         final Map<String, FirestoreApi.Value> campos = aCampos(patient);
 
+        // Sin nombre no se crea nada: la regla de `patients` exige `fullName` y, sobre
+        // todo, un documento vacío en la nube no aporta y sí confunde (parece que el
+        // paciente borró sus datos).
+        final boolean tieneNombre = campos.containsKey("fullName");
+
         api.updateDocument(FirebaseConfig.COLLECTION_PATIENTS, id,
                         new java.util.ArrayList<>(campos.keySet()), documentoCon(campos))
                 .enqueue(new retrofit2.Callback<FirestoreApi.FirestoreDocument>() {
@@ -132,8 +137,10 @@ public class FirestorePatientRepository implements IPatientRepository {
                             @NonNull Response<FirestoreApi.FirestoreDocument> response) {
                         if (response.isSuccessful()) {
                             callback.onSuccess(null);
-                        } else if (response.code() == 404) {
+                        } else if (response.code() == 404 && tieneNombre) {
                             crear(id, campos, callback);
+                        } else if (response.code() == 404) {
+                            callback.onError("El expediente no tiene nombre: no se creó");
                         } else {
                             callback.onError(mensajeDeError(response.code(),
                                     FirebaseErrors.cuerpoDeError(response)));
@@ -189,18 +196,47 @@ public class FirestorePatientRepository implements IPatientRepository {
      * <p>
      * Se usa el mismo nombre de campo que ya existe en la colección {@code patients}
      * para no romper los documentos anteriores.
+     * <p>
+     * <b>Sólo se envían los datos que existen.</b> {@code savePatient} hace un
+     * {@code PATCH} con {@code updateMask}, y la máscara sale de las claves de este
+     * mapa: si un campo no aparece aquí, Firestore lo deja <i>intacto</i>. Antes se
+     * enviaban todos siempre, incluidos los vacíos, así que un guardado desde una
+     * sesión que no conocía el expediente (el login no lo devuelve) <b>borraba</b> el
+     * teléfono, el grupo sanguíneo, la aseguradora y las alergias que el paciente había
+     * escrito al registrarse. Ese era el «quedan varios atributos en blanco y no
+     * coinciden con los datos ingresados» que se reportó.
+     * <p>
+     * El correo sí se envía siempre: es la identidad del documento y nunca es un dato
+     * clínico que pueda «perderse».
      */
     @NonNull
     public static Map<String, FirestoreApi.Value> aCampos(@NonNull Patient p) {
         Map<String, FirestoreApi.Value> f = new java.util.HashMap<>();
-        f.put("fullName", FirestoreApi.ofString(p.getFullName()));
-        f.put("email", FirestoreApi.ofString(p.getEmail()));
-        f.put("phone", FirestoreApi.ofString(p.getPhone()));
-        f.put("age", FirestoreApi.ofInteger(p.getAge()));
-        f.put("bloodType", FirestoreApi.ofString(p.getBloodType()));
-        f.put("insurance", FirestoreApi.ofString(p.getInsurance()));
-        f.put("allergies", FirestoreApi.ofString(p.getAllergies()));
+        if (!isBlank(p.getFullName())) {
+            f.put("fullName", FirestoreApi.ofString(p.getFullName().trim()));
+        }
+        f.put("email", FirestoreApi.ofString(p.getEmail() != null ? p.getEmail() : ""));
+        if (!isBlank(p.getPhone())) {
+            f.put("phone", FirestoreApi.ofString(p.getPhone().trim()));
+        }
+        if (p.getAge() > 0) {
+            f.put("age", FirestoreApi.ofInteger(p.getAge()));
+        }
+        if (!isBlank(p.getBloodType())) {
+            f.put("bloodType", FirestoreApi.ofString(p.getBloodType().trim()));
+        }
+        if (!isBlank(p.getInsurance())) {
+            f.put("insurance", FirestoreApi.ofString(p.getInsurance().trim()));
+        }
+        if (!isBlank(p.getAllergies())) {
+            f.put("allergies", FirestoreApi.ofString(p.getAllergies().trim()));
+        }
         return f;
+    }
+
+    /** ¿El dato está vacío? Un vacío nunca debe viajar: borraría lo que ya había. */
+    private static boolean isBlank(@Nullable String s) {
+        return s == null || s.trim().isEmpty();
     }
 
     @NonNull

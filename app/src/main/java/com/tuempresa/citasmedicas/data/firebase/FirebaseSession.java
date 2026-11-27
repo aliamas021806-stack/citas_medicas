@@ -205,6 +205,26 @@ public final class FirebaseSession {
     }
 
     /**
+     * Pide un token nuevo <b>aunque el guardado parezca vigente</b>.
+     * <p>
+     * <b>Por qué existe.</b> El {@code exp} del JWT se comprueba con el reloj del
+     * teléfono. Si el reloj del dispositivo va adelantado o atrasado media hora, la app
+     * cree que el token sigue sirviendo cuando Firestore ya lo rechaza, y la petición
+     * vuelve con <b>401/403</b> aunque la red funcione. Sin una forma de forzar la
+     * renovación, ese estado no se recupera hasta que el token caduca de verdad: el
+     * médico ve «no tengo citas» con sus citas en la base de datos.
+     * <p>
+     * Lo usan los repositorios para reintentar <i>una</i> vez cuando el servidor rechaza
+     * la credencial. Es una llamada de red: no invocar en el hilo principal.
+     *
+     * @return el token nuevo, o {@code null} si no se pudo renovar
+     */
+    @Nullable
+    public static String forzarRenovacion(@NonNull Context context) {
+        return renovar(context);
+    }
+
+    /**
      * ¿Hay sesión guardada (aunque el token haya caducado)?
      * <p>
      * Útil para diagnósticos: distingue "nunca inició sesión" de "la sesión caducó y

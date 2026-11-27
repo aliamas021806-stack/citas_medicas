@@ -151,12 +151,21 @@ public final class RepositoryProvider {
     }
 
     /**
-     * Copia el expediente del paciente a Firestore (colección {@code patients}).
+     * Guarda en Firestore el expediente que el paciente ya tiene <b>completo</b>.
      * <p>
      * El documento se identifica con el id del usuario en Firebase, así cada paciente
      * tiene un único expediente y volver a entrar no crea duplicados. Es una operación
      * <i>best-effort</i>: si falla (sin red o sin permisos) el perfil sigue mostrando
      * los datos de la sesión, así que la pantalla nunca se queda en blanco.
+     * <p>
+     * <b>Esta función NO lee Firestore.</b> Escribe lo que recibe. Por eso el perfil ya
+     * no la llama a ciegas: primero lee el expediente remoto, lo fusiona con la sesión
+     * ({@code ExpedienteMerge}) y sólo llega aquí cuando la fusión aporta algo nuevo.
+     * La versión anterior la llamaba en cada visita al perfil con lo que hubiera en la
+     * sesión, y como el login no trae el expediente, acababa escribiendo vacíos encima
+     * de los datos buenos.
+     *
+     * @param user expediente ya fusionado (nunca vacío; el llamador lo garantiza)
      */
     public static void guardarExpediente(@NonNull Context context, @NonNull String userId,
                                          @NonNull com.tuempresa.citasmedicas.model.User user) {
@@ -171,12 +180,33 @@ public final class RepositoryProvider {
         p.setInsurance(user.getInsurance());
         p.setAllergies(user.getAllergies());
         p.setCreatedAt(System.currentTimeMillis());
+        guardarExpediente(context, p);
+    }
 
+    /**
+     * Igual que la variante anterior, pero con el expediente ya fusionado.
+     * <p>
+     * Es la que usa el perfil: {@code ExpedienteMerge} devuelve un {@code Patient} que
+     * combina lo que hay en Firestore con lo que hay en la sesión, de modo que lo que
+     * se sube nunca es más pobre que lo que ya estaba.
+     */
+    public static void guardarExpediente(@NonNull Context context,
+                                         @NonNull com.tuempresa.citasmedicas.model.Patient p) {
+        if (p.getId() == null || p.getId().trim().isEmpty()) {
+            return;
+        }
+        if (p.getFullName() == null || p.getFullName().trim().isEmpty()) {
+            // Sin nombre no se escribe: la regla de `patients` lo exige para crear y, si
+            // el documento ya existe, no hay nada que un vacío pueda mejorar.
+            android.util.Log.w("RepositoryProvider",
+                    "Se omite guardar el expediente: no tiene nombre");
+            return;
+        }
         patients(context).savePatient(p, new com.tuempresa.citasmedicas.domain.repository
                 .RepositoryCallback<Void>() {
             @Override
             public void onSuccess(Void data) {
-                // Nada que hacer: el perfil ya está pintado desde la sesión.
+                // Nada que hacer: el perfil ya está pintado con el resultado de la fusión.
             }
 
             @Override

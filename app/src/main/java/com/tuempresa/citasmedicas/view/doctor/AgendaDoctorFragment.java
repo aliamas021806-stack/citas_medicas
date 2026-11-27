@@ -254,9 +254,14 @@ public class AgendaDoctorFragment extends Fragment {
             return;
         }
         // Si hay aviso de lectura, el problema no es la red: no se dice «sin conexión».
-        tvSummary.setText(avisoLectura != null
-                ? R.string.agenda_subtitle_sin_permiso
-                : R.string.agenda_subtitle_local);
+        // Pero tampoco es siempre un problema de permisos: desde v6.3 el aviso también
+        // explica un fallo de red o un token caducado, y cada uno se anuncia con sus
+        // propias palabras.
+        if (avisoLectura != null && avisoLectura.contains("no autorizó")) {
+            tvSummary.setText(R.string.agenda_subtitle_sin_permiso);
+        } else {
+            tvSummary.setText(R.string.agenda_subtitle_local);
+        }
     }
 
     private void render(@Nullable Resource<List<Appointment>> recurso) {

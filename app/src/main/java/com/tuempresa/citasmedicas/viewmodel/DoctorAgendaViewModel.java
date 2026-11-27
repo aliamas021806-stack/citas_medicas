@@ -58,6 +58,18 @@ public class DoctorAgendaViewModel extends AndroidViewModel {
      * usuario no tenía forma de saber que el problema era de permisos.
      */
     private final MutableLiveData<String> avisoLectura = new MutableLiveData<>();
+    /**
+     * Sugerencia cuando el día consultado está vacío pero el médico <b>sí tiene citas</b>
+     * en otras fechas.
+     * <p>
+     * <b>Por qué existe.</b> La agenda trae todas las citas del médico y filtra el día en
+     * memoria. Si el paciente agendó para el 27 y el teléfono muestra el 27, la lista
+     * sale — pero si el filtro falla por un formato de fecha distinto (o el médico está
+     * mirando otro día sin darse cuenta), antes sólo veía «No tienes citas este día», que
+     * es falso. Con esto la pantalla dice cuántas citas hay y en qué fecha está la
+     * próxima, y el usuario puede navegar a ella.
+     */
+    private final MutableLiveData<String> otrasFechas = new MutableLiveData<>();
 
     /** Todas las citas del médico (sin filtrar por día), ya ordenadas. */
     private List<Appointment> todas = new ArrayList<>();
@@ -153,6 +165,57 @@ public class DoctorAgendaViewModel extends AndroidViewModel {
         // cita pendiente de ayer, esconderla sería peor que mostrarla fuera de fecha.
         pendientes.setValue(FirestoreDoctorAgendaRepository.pendientes(todas, actual));
         atendidasS.setValue(FirestoreDoctorAgendaRepository.atendidas(todas, actual));
+
+        otrasFechas.setValue(sugerenciaDeOtrasFechas(delDia, todas, actual));
+    }
+
+    /**
+     * Si el día consultado está vacío pero el médico tiene citas en otras fechas, explica
+     * cuántas y cuál es la más próxima.
+     * <p>
+     * Evita el mensaje engañoso «No tienes citas este día» cuando la agenda sí tiene
+     * contenido: es lo que se reportó (la doctora Carmen tenía una cita confirmada y su
+     * pantalla decía que no tenía ninguna).
+     *
+     * @return el texto a mostrar, o {@code null} si no hay nada que sugerir
+     */
+    @Nullable
+    static String sugerenciaDeOtrasFechas(@Nullable List<Appointment> delDia,
+                                          @Nullable List<Appointment> todas,
+                                          @NonNull String diaConsultado) {
+        if (delDia != null && !delDia.isEmpty()) {
+            return null;
+        }
+        if (todas == null || todas.isEmpty()) {
+            return null;
+        }
+        // La más cercana al día consultado: es a la que el médico querrá saltar.
+        Appointment proxima = null;
+        for (Appointment a : todas) {
+            if (a == null || a.getDate() == null || a.getDate().trim().isEmpty()) {
+                continue;
+            }
+            if (proxima == null) {
+                proxima = a;
+                continue;
+            }
+            int cmp = a.getDate().compareTo(proxima.getDate());
+            if (cmp < 0 || (cmp == 0
+                    && a.getTime() != null && proxima.getTime() != null
+                    && a.getTime().compareTo(proxima.getTime()) < 0)) {
+                proxima = a;
+            }
+        }
+        if (proxima == null) {
+            return null;
+        }
+        int total = todas.size();
+        return "Tienes " + total + (total == 1 ? " cita" : " citas")
+                + " en otra" + (total == 1 ? " fecha" : "s fecha")
+                + ", la más próxima el " + proxima.getDate()
+                + (proxima.getTime() != null && !proxima.getTime().trim().isEmpty()
+                    ? " a las " + proxima.getTime() : "")
+                + ". Usa las flechas para cambiar de día.";
     }
 
     /**
@@ -192,6 +255,15 @@ public class DoctorAgendaViewModel extends AndroidViewModel {
      */
     public LiveData<String> getAvisoLectura() {
         return avisoLectura;
+    }
+
+    /**
+     * Mensaje cuando el día consultado está vacío pero <b>sí hay citas en otras fechas</b>.
+     *
+     * @return {@code null} si el día tiene citas o si el médico no tiene ninguna
+     */
+    public LiveData<String> getOtrasFechas() {
+        return otrasFechas;
     }
 
     /** Consume el error para que no se repita al rotar la pantalla. */

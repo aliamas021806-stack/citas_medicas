@@ -43,10 +43,15 @@ public class FirestoreDoctorAgendaRepository {
 
     private final FirestoreApi api;
     private final AppDatabase db;
+    /** Contexto de aplicación: necesario para leer/renovar el {@code idToken}. */
+    @Nullable
+    private final android.content.Context contexto;
 
     public FirestoreDoctorAgendaRepository(@NonNull android.content.Context context) {
-        this.api = FirestoreClient.getApi(context.getApplicationContext());
-        this.db = AppDatabase.getInstance(context.getApplicationContext());
+        android.content.Context app = context.getApplicationContext();
+        this.contexto = app;
+        this.api = FirestoreClient.getApi(app);
+        this.db = AppDatabase.getInstance(app);
     }
 
     /** Resultado de la consulta de agenda. */
@@ -74,6 +79,17 @@ public class FirestoreDoctorAgendaRepository {
      */
     public void cargarAgenda(@NonNull String doctorId,
                              @NonNull final AgendaCallback callback) {
+        cargarAgenda(doctorId, callback, false);
+    }
+
+    /**
+     * Carga la agenda, con opción de haber reintentado ya tras renovar el token.
+     *
+     * @param reintento {@code true} en la segunda pasada, para no repetir el reintento
+     */
+    private void cargarAgenda(@NonNull final String doctorId,
+                              @NonNull final AgendaCallback callback,
+                              final boolean reintento) {
         if (doctorId == null || doctorId.trim().isEmpty()) {
             callback.onError("Esta cuenta no está vinculada a ningún médico");
             return;
@@ -96,32 +112,102 @@ public class FirestoreDoctorAgendaRepository {
                             // `runQuery` devuelve 200 con cuerpo vacío cuando no hay
                             // coincidencias: eso sí es «no tengo citas».
                             callback.onAgenda(citas, true, null);
-                        } else {
-                            // 403 al leer la agenda casi siempre significa lo mismo: la
-                            // cuenta no tiene `doctorId` en /users/{uid}, así que las
-                            // reglas no la reconocen como médico. Antes se caía al
-                            // respaldo local en silencio y la pantalla decía «no tienes
-                            // citas», que es cierto pero engañoso: el problema no es que
-                            // no haya citas, es que no se pueden leer.
-                            String motivo = FirebaseErrors.describirErrorFirestore(
-                                    response.code(),
-                                    FirebaseErrors.cuerpoDeError(response));
-                            android.util.Log.w(TAG, "Firestore respondió HTTP "
-                                    + response.code() + " al leer la agenda de '" + doctorId
-                                    + "': " + motivo);
-                            callback.onAgenda(desdeRoom(doctorId), false,
-                                    avisoDeLectura(response.code(), motivo));
+                            return;
                         }
+
+                        if (!reintento && esCredencialRechazada(response.code())) {
+                            // ── El caso que rompía la agenda ──
+                            // Un 401 (o un 403 con la credencial caducada) NO es «no
+                            // tengo citas» ni «estoy sin conexión»: es que el servidor
+                            // no reconoce el token. La app calculaba la caducidad con el
+                            // reloj del teléfono; si ese reloj va desfasado, creía el
+                            // token vigente cuando ya no lo era. El resultado se veía
+                            // igual que una agenda vacía: la doctora Carmen tenía una
+                            // cita confirmada y su pantalla decía «No tienes citas este
+                            // día». Se renueva el token y se repite UNA vez.
+                            android.util.Log.w(TAG, "Firestore rechazó la credencial (HTTP "
+                                    + response.code() + "); se renueva el token y se reintenta");
+                            renovarYReintentar(doctorId, callback);
+                            return;
+                        }
+
+                        // 403/5xx restantes: la cuenta no está vinculada o el servidor
+                        // falló. Se explica en pantalla en lugar de mostrar una agenda
+                        // vacía que parece real.
+                        String motivo = FirebaseErrors.describirErrorFirestore(
+                                response.code(),
+                                FirebaseErrors.cuerpoDeError(response));
+                        android.util.Log.w(TAG, "Firestore respondió HTTP "
+                                + response.code() + " al leer la agenda de '" + doctorId
+                                + "': " + motivo);
+                        callback.onAgenda(desdeRoom(doctorId), false,
+                                avisoDeLectura(response.code(), motivo));
                     }
 
                     @Override
                     public void onFailure(@NonNull Call<List<FirestoreApi.QueryResult>> call,
                                           @NonNull Throwable t) {
-                        android.util.Log.w(TAG, "Sin conexión para leer la agenda: "
-                                + t.getMessage());
-                        callback.onAgenda(desdeRoom(doctorId), false, null);
+                        android.util.Log.w(TAG, "No se pudo contactar con Firestore para leer "
+                                + "la agenda: " + t.getMessage());
+                        // Se distingue del rechazo de permisos: aquí sí hubo un problema
+                        // de red, y el texto de la pantalla debe decir eso.
+                        callback.onAgenda(desdeRoom(doctorId), false,
+                                avisoDeRed(t.getMessage()));
                     }
                 });
+    }
+
+    /** ¿El servidor ha rechazado la credencial (token caducado o inválido)? */
+    static boolean esCredencialRechazada(int codigoHttp) {
+        return codigoHttp == 401 || codigoHttp == 403;
+    }
+
+    /**
+     * Renueva el {@code idToken} y repite la consulta una sola vez.
+     * <p>
+     * La renovación es una llamada de red y puede tardar: se hace fuera del hilo
+     * principal porque de aquí sale la pantalla del médico.
+     */
+    private void renovarYReintentar(@NonNull final String doctorId,
+                                    @NonNull final AgendaCallback callback) {
+        new Thread(() -> {
+            String nuevo = null;
+            try {
+                nuevo = FirebaseSession.forzarRenovacion(contexto);
+            } catch (RuntimeException e) {
+                android.util.Log.w(TAG, "Error renovando el token: " + e.getMessage());
+            }
+            final String token = nuevo;
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                if (token == null || token.trim().isEmpty()) {
+                    // No se pudo renovar (refreshToken revocado o sin red).
+                    callback.onAgenda(desdeRoom(doctorId), false,
+                            "Tu sesión ha caducado. Cierra sesión y vuelve a entrar para "
+                                    + "ver tu agenda actualizada.");
+                    return;
+                }
+                cargarAgenda(doctorId, callback, true);
+            });
+        }, "renovar-token-agenda").start();
+    }
+
+    /**
+     * Aviso cuando <b>no se pudo contactar</b> con Firestore (red, DNS, tiempo de espera).
+     * <p>
+     * Es distinto del rechazo por permisos y del 401, y la pantalla lo dice con otras
+     * palabras: antes ambos casos acababan en el mismo «Sin conexión: mostrando las citas
+     * guardadas en este teléfono», que era engañoso cuando el WiFi funcionaba.
+     */
+    @Nullable
+    static String avisoDeRed(@Nullable String causa) {
+        String detalle = causa != null ? causa : "";
+        if (detalle.contains("Unable to resolve host") || detalle.contains("UnknownHost")) {
+            return "Sin conexión a internet: no se pudo consultar la agenda en Firestore. "
+                    + "Se muestran las citas guardadas en este teléfono.";
+        }
+        return "No se pudo consultar la agenda en Firestore ("
+                + (detalle.isEmpty() ? "tiempo de espera agotado" : detalle)
+                + "). Se muestran las citas guardadas en este teléfono.";
     }
 
     /**

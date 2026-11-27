@@ -47,21 +47,90 @@ public class SessionManager {
         return instance;
     }
 
+    /**
+     * Guarda la sesión <b>sin borrar con vacíos lo que ya estaba guardado</b>.
+     * <p>
+     * <b>El fallo que corrige.</b> Reportado así: «al crear la cuenta se ven los datos,
+     * pero al tercer o cuarto intento los datos se pierden, queda {@code fullName}
+     * vacío y en {@code patients} varios atributos en blanco que no coinciden con los
+     * que se ingresaron al registrarse».
+     * <p>
+     * La causa estaba aquí. El inicio de sesión <i>no</i> devuelve el expediente —el
+     * formulario de acceso sólo pide correo y contraseña—, así que el {@link User} que
+     * llega desde Firebase trae teléfono, edad, grupo sanguíneo, aseguradora y alergias
+     * en blanco. Al guardarlo tal cual, cada inicio de sesión <b>sobrescribía con
+     * vacíos</b> los datos que el paciente sí había escrito al registrarse. El perfil,
+     * que se pinta desde la sesión, aparecía entonces vacío, y como acto seguido ese
+     * estado vacío se copiaba a {@code patients}, el expediente de la nube se perdía
+     * también. Un solo inicio de sesión bastaba para destruirlo para siempre.
+     * <p>
+     * <b>Regla.</b> Un dato en blanco nunca sustituye a uno que ya existía. El
+     * identificador y el correo sí se escriben siempre (son la identidad de la cuenta),
+     * y la contraseña no se guarda nunca.
+     */
     public void saveSession(User user) {
-        prefs.edit()
+        User previo = getUser();
+        SharedPreferences.Editor editor = prefs.edit()
                 .putBoolean(KEY_LOGGED, true)
                 .putString(KEY_ID, user.getId())
-                .putString(KEY_NAME, user.getFirstName())
-                .putString(KEY_LAST_NAME, user.getLastName())
-                .putString(KEY_EMAIL, user.getEmail())
-                .putString(KEY_PHONE, user.getPhone())
-                .putInt(KEY_AGE, user.getAge())
-                .putString(KEY_BLOOD, user.getBloodType())
-                .putString(KEY_INSURANCE, user.getInsurance())
-                .putString(KEY_ALLERGIES, user.getAllergies())
-                .putString(KEY_ROLE, user.getRole().getValue())
-                .putString(KEY_DOCTOR_ID, user.getDoctorId())
-                .apply();
+                .putString(KEY_EMAIL, user.getEmail());
+
+        // Nombre y apellidos: sólo se escriben si llegan con contenido.
+        if (!isBlank(user.getFirstName())) {
+            editor.putString(KEY_NAME, user.getFirstName());
+            editor.putString(KEY_LAST_NAME, user.getLastName() != null ? user.getLastName() : "");
+        } else if (previo == null) {
+            editor.putString(KEY_NAME, user.getFirstName());
+            editor.putString(KEY_LAST_NAME, user.getLastName());
+        }
+
+        // Expediente clínico: el login no lo trae, así que un vacío significa
+        // «no lo sé», no «el paciente lo borró».
+        escriturarSiHay(editor, KEY_PHONE, user.getPhone());
+        escriturarSiHay(editor, KEY_BLOOD, user.getBloodType());
+        escriturarSiHay(editor, KEY_INSURANCE, user.getInsurance());
+        escriturarSiHay(editor, KEY_ALLERGIES, user.getAllergies());
+        // La edad sigue la misma regla: 0 significa «no la sé», no «tiene cero años».
+        if (user.getAge() > 0 || previo == null) {
+            editor.putInt(KEY_AGE, user.getAge());
+        }
+
+        editor.putString(KEY_ROLE, user.getRole().getValue());
+        editor.putString(KEY_DOCTOR_ID,
+                user.getDoctorId() != null ? user.getDoctorId() : "");
+        editor.apply();
+    }
+
+    /** Escribe la preferencia sólo si el valor trae contenido (no borra con vacío). */
+    private void escriturarSiHay(SharedPreferences.Editor editor, String clave, String valor) {
+        if (!isBlank(valor)) {
+            editor.putString(clave, valor);
+        }
+    }
+
+    /**
+     * Copia a la sesión un expediente ya fusionado.
+     * <p>
+     * Lo usa el perfil cuando el documento de {@code patients} de Firestore aporta
+     * datos que la sesión no tenía (por ejemplo, después de entrar en otro teléfono).
+     * Igual que {@link #saveSession}, nunca escribe vacíos.
+     */
+    public void aplicarExpediente(@Nullable String fullName, @Nullable String phone, int age,
+                                  @Nullable String bloodType, @Nullable String insurance,
+                                  @Nullable String allergies) {
+        SharedPreferences.Editor editor = prefs.edit();
+        if (!isBlank(fullName)) {
+            editor.putString(KEY_NAME, fullName.trim());
+            editor.putString(KEY_LAST_NAME, "");
+        }
+        escriturarSiHay(editor, KEY_PHONE, phone);
+        escriturarSiHay(editor, KEY_BLOOD, bloodType);
+        escriturarSiHay(editor, KEY_INSURANCE, insurance);
+        escriturarSiHay(editor, KEY_ALLERGIES, allergies);
+        if (age > 0) {
+            editor.putInt(KEY_AGE, age);
+        }
+        editor.apply();
     }
 
     /**

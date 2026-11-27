@@ -2,6 +2,8 @@ package com.tuempresa.citasmedicas.model;
 
 import java.io.Serializable;
 
+import androidx.annotation.Nullable;
+
 /**
  * Información del paciente expuesta por la API mock.
  * <p>
@@ -26,6 +28,20 @@ public class Patient implements Serializable {
     private double weightKg;         // Peso (kg)
     private String emergencyContact; // Contacto de emergencia
     private long createdAt;          // Alta en el sistema
+
+    /**
+     * Campos que el documento <b>realmente</b> traía en Firestore.
+     * <p>
+     * <b>Por qué existe.</b> Firestore omite los campos vacíos y {@code FirestoreMapper}
+     * rellena el resto con valores por defecto ({@code ""} o {@code 0}). Sin distinguir
+     * «no existe» de «está vacío», al fusionar el expediente con los datos de la sesión
+     * no había forma de saber qué faltaba de verdad: un {@code fullName: ""} escrito por
+     * un guardado defectuoso parecía un dato legítimo y acababa sustituyendo al nombre
+     * que el paciente sí había escrito al registrarse.
+     * <p>
+     * Se llena en {@code FirestoreMapper.toPatient} y no se serializa en ningún sitio.
+     */
+    private java.util.Set<String> camposPresentes = new java.util.HashSet<>();
 
     public Patient() {
     }
@@ -53,8 +69,7 @@ public class Patient implements Serializable {
 
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
-    public String getFullName() { return fullName; }
-    public void setFullName(String fullName) { this.fullName = fullName; }
+    public String getFullName() { return fullName; }    public void setFullName(String fullName) { this.fullName = fullName; }
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
     public String getPhone() { return phone; }
@@ -106,5 +121,27 @@ public class Patient implements Serializable {
         }
         double m = heightCm / 100.0;
         return Math.round((weightKg / (m * m)) * 10.0) / 10.0;
+    }
+
+    // ───────────────── Presencia de campos en el documento ─────────────────
+
+    /** Registra qué campos venían en el documento leído de Firestore. */
+    public void setCamposPresentes(@Nullable java.util.Set<String> campos) {
+        this.camposPresentes = campos != null
+                ? new java.util.HashSet<>(campos) : new java.util.HashSet<>();
+    }
+
+    /** ¿Este campo existía (y valía algo) en el documento de Firestore? */
+    public boolean tieneCampo(@Nullable String campo) {
+        return campo != null && camposPresentes.contains(campo);
+    }
+
+    /** ¿El expediente remoto sirve para pintar el perfil, o está prácticamente vacío? */
+    public boolean estaVacio() {
+        return isBlank(fullName) && isBlank(phone) && age <= 0;
+    }
+
+    private static boolean isBlank(String s) {
+        return s == null || s.trim().isEmpty();
     }
 }

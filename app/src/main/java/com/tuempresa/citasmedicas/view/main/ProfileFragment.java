@@ -122,9 +122,11 @@ public class ProfileFragment extends Fragment {
         if (esMedico) {
             cargarFichaDelMedico();
         } else {
-            // El expediente se pinta con los datos del usuario en sesión. Antes se pedía
-            // siempre el paciente "pat_01" (Laura Jiménez) del mock, así que el perfil
-            // mostraba la información de otra persona.
+            // El perfil del paciente se pinta en dos tiempos. Primero con lo que hay en
+            // este teléfono (respuesta inmediata, funciona sin red) y después con el
+            // resultado de fusionar el expediente de Firestore con la sesión. Antes se
+            // pintaba sólo la sesión y se subía tal cual, así que un inicio de sesión
+            // sin expediente vaciaba la ficha del paciente.
             renderPatientFromSession();
             sincronizarExpedienteConFirestore();
         }
@@ -354,50 +356,83 @@ public class ProfileFragment extends Fragment {
     /**
      * Pinta el expediente a partir de la sesión.
      * <p>
-     * Es la fuente de verdad para el perfil: son exactamente los datos que el
-     * paciente escribió al registrarse.
+     * Es el primer trazo, con lo que ya está en el teléfono: así el perfil aparece
+     * completo al instante y sigue siendo legible sin conexión. Después llega el
+     * resultado de la fusión con Firestore ({@link #renderPatient(Patient)}) y, si
+     * aporta algo, sustituye a este.
      */
     private void renderPatientFromSession() {
         if (currentUser == null) {
             return;
         }
+        com.tuempresa.citasmedicas.model.Patient p =
+                new com.tuempresa.citasmedicas.model.Patient();
+        p.setId(currentUser.getId());
+        p.setFullName(currentUser.getFullName());
+        p.setEmail(currentUser.getEmail());
+        p.setPhone(currentUser.getPhone());
+        p.setAge(currentUser.getAge());
+        p.setBloodType(currentUser.getBloodType());
+        p.setInsurance(currentUser.getInsurance());
+        p.setAllergies(currentUser.getAllergies());
+        renderPatient(p);
+    }
+
+    /**
+     * Pinta la tarjeta del expediente con los datos recibidos.
+     * <p>
+     * Recibe un {@link com.tuempresa.citasmedicas.model.Patient} y no un {@code User}
+     * porque el perfil muestra el resultado de fusionar la sesión con el documento de
+     * Firestore, y esa fusión ya no es un usuario: puede tener, por ejemplo, el teléfono
+     * de la nube y la edad del teléfono.
+     */
+    private void renderPatient(@NonNull com.tuempresa.citasmedicas.model.Patient p) {
         if (tvInfoLoading != null) {
             tvInfoLoading.setVisibility(View.GONE);
         }
-        int age = currentUser.getAge() > 0 ? currentUser.getAge() : 0;
+        int age = p.getAge() > 0 ? p.getAge() : 0;
         if (tvInfoAge != null) {
             tvInfoAge.setText(age > 0
                     ? getResources().getQuantityString(R.plurals.years, age, age)
                     : getString(R.string.value_placeholder));
         }
         if (tvInfoPhone != null) {
-            tvInfoPhone.setText(safe(currentUser.getPhone()));
+            tvInfoPhone.setText(safe(p.getPhone()));
         }
         if (tvInfoBlood != null) {
-            tvInfoBlood.setText(safe(currentUser.getBloodType()));
+            tvInfoBlood.setText(safe(p.getBloodType()));
         }
         if (tvInfoInsurance != null) {
-            tvInfoInsurance.setText(safe(currentUser.getInsurance()));
+            tvInfoInsurance.setText(safe(p.getInsurance()));
         }
         if (tvInfoAllergies != null) {
-            tvInfoAllergies.setText(safe(currentUser.getAllergies()));
+            tvInfoAllergies.setText(safe(p.getAllergies()));
         }
     }
 
     /**
-     * Copia el expediente a Firestore (colección {@code patients}) para que quede
-     * también en la nube.
+     * Trae el expediente remoto, lo fusiona con la sesión y decide si hay que guardar.
      * <p>
-     * Es <i>best-effort</i>: el perfil ya se ha pintado desde la sesión, así que un
-     * fallo de red no deja la pantalla en blanco. El documento usa como id el id de
-     * Firebase del usuario, de modo que cada paciente tiene un único expediente y
-     * volver a iniciar sesión no crea duplicados.
+     * <b>El fallo que corrige.</b> Reportado así: «al crear la cuenta momentáneamente se
+     * pueden ver los datos, pero al tercer o cuarto intento se pierden, queda
+     * {@code fullName} vacío y en {@code patients} varios atributos en blanco que no
+     * coinciden con los ingresados al registrarse».
      * <p>
-     * <b>Un médico NO sincroniza expediente.</b> Antes sí lo hacía, y como el formulario
-     * de registro no pide teléfono, grupo sanguíneo ni alergias cuando eliges «Médico»,
-     * esas escrituras dejaban un documento de paciente vacío con la misma identidad.
-     * Además el perfil del médico debe mostrar los datos de su ficha de {@code doctors}
-     * (edad 35, especialidad, hospital), no un expediente clínico que nunca rellenó.
+     * Antes esto era una escritura a ciegas en cada visita al perfil: se construía un
+     * {@code Patient} con lo que hubiera en la sesión y se subía. Como el inicio de
+     * sesión no devuelve el expediente, la sesión llegaba vacía y la escritura borraba
+     * el documento de la nube. Ahora se hace al revés:
+     * <ol>
+     *   <li>Se lee el expediente de Firestore.</li>
+     *   <li>Se fusiona con la sesión ({@link ExpedienteMerge}): un dato en blanco nunca
+     *       sustituye a uno que existe.</li>
+     *   <li>Se pinta el resultado de la fusión, no la sesión sola.</li>
+     *   <li>Sólo se guarda si la fusión aporta algo
+     *       ({@link ExpedienteMerge#hayQueGuardar}). Un inicio de sesión normal, con el
+     *       expediente ya completo en la nube, no genera ninguna escritura.</li>
+     * </ol>
+     * Si la lectura falla (sin red, 404 porque aún no existe) se mantiene lo pintado
+     * desde la sesión y, si hay datos, se crea el documento.
      */
     private void sincronizarExpedienteConFirestore() {
         if (currentUser == null) {
@@ -410,12 +445,145 @@ public class ProfileFragment extends Fragment {
         if (currentUser.getRole() != null && currentUser.getRole().isAdmin()) {
             return;
         }
-        String userId = currentUser.getId();
+        final String userId = currentUser.getId();
         if (userId == null || userId.trim().isEmpty()) {
             return;
         }
-        RepositoryProvider.guardarExpediente(requireContext().getApplicationContext(),
-                userId, currentUser);
+
+        android.content.Context app = requireContext().getApplicationContext();
+        RepositoryProvider.patients(app).getPatientById(userId,
+                new com.tuempresa.citasmedicas.domain.repository
+                        .RepositoryCallback<com.tuempresa.citasmedicas.model.Patient>() {
+                    @Override
+                    public void onSuccess(
+                            com.tuempresa.citasmedicas.model.Patient remoto) {
+                        if (!isAdded()) {
+                            return;
+                        }
+                        aplicarFusion(remoto, userId);
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        if (!isAdded()) {
+                            return;
+                        }
+                        // No hay expediente remoto (404) o no se pudo leer. Se intenta
+                        // crearlo sólo si la sesión tiene datos con los que hacerlo;
+                        // `guardarExpediente` ya descarta los expedientes sin nombre.
+                        aplicarFusion(null, userId);
+                    }
+                });
+    }
+
+    /**
+     * Aplica el resultado de fusionar el expediente remoto con la sesión: lo pinta, lo
+     * copia a la sesión y lo guarda únicamente si aporta algo nuevo.
+     *
+     * @param remoto expediente de Firestore, o {@code null} si no existía o no se pudo
+     *               leer
+     */
+    private void aplicarFusion(@Nullable com.tuempresa.citasmedicas.model.Patient remoto,
+                               @NonNull String userId) {
+        if (currentUser == null) {
+            return;
+        }
+        com.tuempresa.citasmedicas.model.Patient fusionado =
+                com.tuempresa.citasmedicas.data.firebase.ExpedienteMerge
+                        .fusionar(remoto, currentUser);
+
+        // 1) Pintar lo fusionado. Es lo que el paciente debe ver: el mejor dato
+        //    disponible entre su teléfono y la nube.
+        renderPatient(fusionado);
+        actualizarEncabezadoConExpediente(fusionado);
+
+        // 2) Copiar a la sesión para que el resto de la app (y la próxima apertura)
+        //    vea los mismos datos sin depender de otra lectura.
+        SessionManager.getInstance(requireContext()).aplicarExpediente(
+                fusionado.getFullName(), fusionado.getPhone(), fusionado.getAge(),
+                fusionado.getBloodType(), fusionado.getInsurance(),
+                fusionado.getAllergies());
+
+        // 3) Guardar sólo si la fusión mejora el documento remoto.
+        if (com.tuempresa.citasmedicas.data.firebase.ExpedienteMerge
+                .hayQueGuardar(remoto, fusionado)) {
+            fusionado.setId(userId);
+            RepositoryProvider.guardarExpediente(
+                    requireContext().getApplicationContext(), fusionado);
+            if (fusiónCorrigeNombre(remoto, fusionado)) {
+                // El documento de rol también se quedó sin nombre en las cuentas
+                // antiguas; se repara en cuanto se conoce, sin tocar el rol.
+                repararNombreEnElPerfilDeRol(userId, fusionado.getFullName());
+            }
+        }
+    }
+
+    /** ¿La fusión recupera un nombre que el documento remoto había perdido? */
+    private boolean fusiónCorrigeNombre(
+            @Nullable com.tuempresa.citasmedicas.model.Patient remoto,
+            @NonNull com.tuempresa.citasmedicas.model.Patient fusionado) {
+        boolean sinNombreRemoto = remoto == null
+                || remoto.getFullName() == null
+                || remoto.getFullName().trim().isEmpty();
+        return sinNombreRemoto
+                && fusionado.getFullName() != null
+                && !fusionado.getFullName().trim().isEmpty();
+    }
+
+    /** Pide al repositorio de rol que rellene el {@code fullName} vacío de {@code /users}. */
+    private void repararNombreEnElPerfilDeRol(@NonNull String userId,
+                                              @Nullable String nombre) {
+        if (nombre == null || nombre.trim().isEmpty() || currentUser == null) {
+            return;
+        }
+        new com.tuempresa.citasmedicas.data.firebase
+                .FirestoreUserRepository(requireContext())
+                .repararNombreDePerfil(userId, nombre,
+                        new com.tuempresa.citasmedicas.data.firebase
+                                .FirestoreUserRepository.RoleCallback() {
+                            @Override
+                            public void onRole(
+                                    @NonNull com.tuempresa.citasmedicas.model.UserRole role,
+                                    @Nullable String doctorId) {
+                                // No cambia nada visible: el expediente ya está pintado.
+                            }
+
+                            @Override
+                            public void onFallback(@NonNull String motivo) {
+                                // Best-effort: si falla, la próxima sesión lo reintenta.
+                            }
+                        });
+    }
+
+    /** Vuelve a pintar nombre, avatar y edad con el expediente fusionado. */
+    private void actualizarEncabezadoConExpediente(
+            @NonNull com.tuempresa.citasmedicas.model.Patient p) {
+        if (!isAdded()) {
+            return;
+        }
+        User user = SessionManager.getInstance(requireContext()).getUser();
+        if (user == null) {
+            return;
+        }
+        currentUser = user;
+        if (tvAvatar != null) {
+            tvAvatar.setText(user.getInitials());
+        }
+        if (tvName != null) {
+            tvName.setText(user.getFullName());
+        }
+        if (tvEmail != null) {
+            tvEmail.setText(user.getEmail());
+        }
+        if (tvAge != null) {
+            if (p.getAge() > 0) {
+                tvAge.setText(getResources().getQuantityString(
+                        R.plurals.years, p.getAge(), p.getAge()));
+                tvAge.setVisibility(View.VISIBLE);
+            } else {
+                tvAge.setVisibility(View.GONE);
+            }
+        }
     }
 
     private String safe(String s) {

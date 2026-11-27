@@ -43,9 +43,20 @@ public class FirestoreUserRepository {
     public static final String COLLECTION_USERS = "users";
 
     private final FirestoreApi api;
+    /**
+     * Contexto de aplicación.
+     * <p>
+     * Se guarda (como contexto de <i>aplicación</i>, no de Activity) porque al crear el
+     * documento de rol hay que rellenar el nombre real del usuario, y la única fuente
+     * disponible en ese momento es la sesión: Firebase Authentication no lo devuelve.
+     */
+    @Nullable
+    private final android.content.Context appContext;
 
     public FirestoreUserRepository(@NonNull android.content.Context context) {
-        this.api = FirestoreClient.getApi(context.getApplicationContext());
+        android.content.Context app = context.getApplicationContext();
+        this.appContext = app;
+        this.api = FirestoreClient.getApi(app);
     }
 
     /** Puerto de salida del rol: lo que necesita el resto de la app. */
@@ -164,6 +175,15 @@ public class FirestoreUserRepository {
 
         final String doctorIdGuardado = leerTexto(campos, "doctorId");
 
+        // Reparación sin efectos secundarios: si el documento existe pero se quedó con
+        // `fullName` vacío (lo que escribía la versión anterior), se rellena con el
+        // nombre de la sesión. Es un PATCH de un solo campo, así que la regla general de
+        // `users` (que sólo prohíbe tocar `role` y `doctorId`) lo permite.
+        if (hayPerfil && (leerTexto(campos, "fullName") == null
+                || leerTexto(campos, "fullName").trim().isEmpty())) {
+            repararNombreVacio(uid, nombreDeLaSesion());
+        }
+
         api.listDocuments(FirebaseConfig.COLLECTION_DOCTORS)
                 .enqueue(new retrofit2.Callback<FirestoreApi.DocumentList>() {
                     @Override
@@ -234,7 +254,124 @@ public class FirestoreUserRepository {
             callback.onRole(rol, doctorId);
             return;
         }
-        asegurarPerfil(uid, email != null ? email : "", null, rol, doctorId, callback);
+        asegurarPerfil(uid, email != null ? email : "", nombreDeLaSesion(), rol, doctorId,
+                callback);
+    }
+
+    /**
+     * Nombre real del usuario en sesión, o {@code null} si no se conoce.
+     * <p>
+     * Se usa al crear el documento de rol para no dejarlo con {@code fullName: ""},
+     * que es lo que se veía en la consola y confundía: el paciente había escrito su
+     * nombre al registrarse y el documento de {@code users} aparecía en blanco.
+     */
+    @Nullable
+    private String nombreDeLaSesion() {
+        if (appContext == null) {
+            return null;
+        }
+        try {
+            com.tuempresa.citasmedicas.model.User enSesion =
+                    com.tuempresa.citasmedicas.util.SessionManager
+                            .getInstance(appContext).getUser();
+            if (enSesion == null) {
+                return null;
+            }
+            String nombre = enSesion.getFullName();
+            return nombre != null && !nombre.trim().isEmpty() ? nombre.trim() : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Rellena el {@code fullName} de {@code /users/{uid}} cuando está vacío.
+     * <p>
+     * <b>Por qué hace falta un arreglo propio.</b> La versión anterior escribía
+     * {@code fullName: ""} al crear el documento de rol, porque en ese momento no tenía
+     * el nombre a mano. El resultado se veía en la consola: un paciente llamado «Paciente
+     * Demo02» con {@code users.fullName = ""}. Aquí se corrige sólo ese campo y sólo si
+     * de verdad está vacío; si el usuario ya tiene nombre, no se envía ninguna petición.
+     * <p>
+     * Es <i>best-effort</i>: no bloquea el inicio de sesión ni cambia el rol.
+     */
+    private void repararNombreVacio(@NonNull String uid, @Nullable String nombre) {
+        if (nombre == null || nombre.trim().isEmpty()) {
+            return;
+        }
+        Map<String, FirestoreApi.Value> f = new HashMap<>();
+        f.put("fullName", FirestoreApi.ofString(nombre.trim()));
+
+        FirestoreApi.FirestoreDocument doc = new FirestoreApi.FirestoreDocument();
+        doc.fields = f;
+
+        api.updateDocument(COLLECTION_USERS, uid,
+                        new java.util.ArrayList<>(f.keySet()), doc)
+                .enqueue(new retrofit2.Callback<FirestoreApi.FirestoreDocument>() {
+                    @Override
+                    public void onResponse(
+                            @NonNull Call<FirestoreApi.FirestoreDocument> call,
+                            @NonNull Response<FirestoreApi.FirestoreDocument> response) {
+                        if (response.isSuccessful()) {
+                            android.util.Log.i(TAG, "fullName reparado en /users/" + uid);
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(@NonNull Call<FirestoreApi.FirestoreDocument> call,
+                                          @NonNull Throwable t) {
+                        android.util.Log.w(TAG, "No se pudo reparar fullName en /users/" + uid);
+                    }
+                });
+    }
+
+    /**
+     * Repara el nombre del perfil de rol a petición del perfil de la app.
+     * <p>
+     * Es la misma escritura que {@link #repararNombreVacio}, expuesta porque hay dos
+     * momentos en los que se conoce el nombre real: al resolver el rol (no siempre) y
+     * al fusionar el expediente ({@code ProfileFragment}), que sí lo tiene siempre.
+     * Sólo se escribe {@code fullName}: ni el rol ni el {@code doctorId} se tocan, así
+     * que la regla general de {@code users} la acepta.
+     *
+     * @param uid    uid de la cuenta
+     * @param nombre nombre real ya conocido (si viene vacío no se hace nada)
+     * @param callback se avisa con el rol que ya tenía; no se resuelve de nuevo
+     */
+    public void repararNombreDePerfil(@NonNull String uid, @Nullable String nombre,
+                                      @NonNull final RoleCallback callback) {
+        if (uid.trim().isEmpty() || nombre == null || nombre.trim().isEmpty()) {
+            callback.onFallback("No hay nombre que reparar");
+            return;
+        }
+        Map<String, FirestoreApi.Value> f = new HashMap<>();
+        f.put("fullName", FirestoreApi.ofString(nombre.trim()));
+
+        FirestoreApi.FirestoreDocument doc = new FirestoreApi.FirestoreDocument();
+        doc.fields = f;
+
+        api.updateDocument(COLLECTION_USERS, uid,
+                        new java.util.ArrayList<>(f.keySet()), doc)
+                .enqueue(new retrofit2.Callback<FirestoreApi.FirestoreDocument>() {
+                    @Override
+                    public void onResponse(
+                            @NonNull Call<FirestoreApi.FirestoreDocument> call,
+                            @NonNull Response<FirestoreApi.FirestoreDocument> response) {
+                        if (response.isSuccessful()) {
+                            android.util.Log.i(TAG, "fullName reparado en /users/" + uid);
+                            callback.onRole(UserRole.PATIENT, null);
+                        } else {
+                            callback.onFallback("No se pudo reparar el nombre: HTTP "
+                                    + response.code());
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(@NonNull Call<FirestoreApi.FirestoreDocument> call,
+                                          @NonNull Throwable t) {
+                        callback.onFallback("Sin conexión al reparar el nombre");
+                    }
+                });
     }
 
     /**
@@ -428,7 +565,13 @@ public class FirestoreUserRepository {
         Map<String, FirestoreApi.Value> f = new HashMap<>();
         f.put("role", FirestoreApi.ofString(rol.getValue()));
         f.put("email", FirestoreApi.ofString(email));
-        f.put("fullName", FirestoreApi.ofString(fullName != null ? fullName : ""));
+        // El nombre sólo se envía si se conoce. Antes se mandaba `""` cuando llegaba
+        // nulo, y eso dejaba `fullName` vacío en /users/{uid} aunque el paciente lo
+        // hubiera escrito al registrarse: era el «fullname vacío» que se veía en la
+        // consola. Con la máscara del PATCH, omitirlo significa «no lo toques».
+        if (fullName != null && !fullName.trim().isEmpty()) {
+            f.put("fullName", FirestoreApi.ofString(fullName.trim()));
+        }
         f.put("createdAt", FirestoreApi.ofInteger(System.currentTimeMillis()));
         if (doctorId != null && !doctorId.trim().isEmpty()) {
             f.put("doctorId", FirestoreApi.ofString(doctorId));

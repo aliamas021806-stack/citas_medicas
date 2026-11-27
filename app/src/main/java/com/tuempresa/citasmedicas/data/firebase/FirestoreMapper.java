@@ -125,7 +125,45 @@ public final class FirestoreMapper {
         p.setBloodType(text(f, "bloodType", ""));
         p.setInsurance(text(f, "insurance", ""));
         p.setAllergies(text(f, "allergies", ""));
+        // Se anota qué campos venían de verdad y no estaban vacíos. Sin esto no se puede
+        // distinguir «el paciente no puso teléfono» de «el documento se guardó mal y el
+        // teléfono que había se perdió»: el segundo caso debe corregirse solo, el primero
+        // no debe sobrescribirse con nada.
+        java.util.Set<String> presentes = new java.util.HashSet<>();
+        if (hasValue(f, "fullName") || hasValue(f, "name")) {
+            presentes.add("fullName");
+        }
+        if (hasValue(f, "phone")) {
+            presentes.add("phone");
+        }
+        if (hasValue(f, "bloodType")) {
+            presentes.add("bloodType");
+        }
+        if (hasValue(f, "insurance")) {
+            presentes.add("insurance");
+        }
+        if (hasValue(f, "allergies")) {
+            presentes.add("allergies");
+        }
+        if (number(f, "age", 0d) > 0) {
+            presentes.add("age");
+        }
+        p.setCamposPresentes(presentes);
         return p;
+    }
+
+    /** ¿El campo existe en el documento y tiene contenido útil? */
+    static boolean hasValue(@Nullable Map<String, FirestoreApi.Value> f,
+                            @NonNull String clave) {
+        if (f == null) {
+            return false;
+        }
+        FirestoreApi.Value v = f.get(clave);
+        if (v == null) {
+            return false;
+        }
+        String s = v.stringValue;
+        return s != null && !s.trim().isEmpty();
     }
 
     @NonNull
