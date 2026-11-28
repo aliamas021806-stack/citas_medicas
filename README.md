@@ -6,13 +6,13 @@
 >
 > **Descarga directa del APK, sin cuenta de GitHub y sin Android Studio:**
 >
-> ## 📲 [⬇️ Descargar CitasMedicas-v6.6.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.6.apk)
+> ## 📲 [⬇️ Descargar CitasMedicas-v6.7.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.7.apk)
 >
 > *(enlace directo al binario; la release de GitHub aún no tiene el archivo adjunto)*
 >
-> - **Android 7.0+** · 5.5 MB (5 751 527 bytes) · firmado y listo para instalar
+> - **Android 7.0+** · 5.5 MB (5 752 198 bytes) · firmado y listo para instalar
 > - ✅ **Esta es la versión con Firebase conectado.** La v3.0 es anterior a la integración: no sincroniza nada.
-> - **Se instala encima de la v6.5 sin desinstalar** (mismo certificado de firma).
+> - **Se instala encima de la v6.6 sin desinstalar** (mismo certificado de firma).
 > - **Primero pulsa «Registro»** y crea tu cuenta (nombre, edad, correo y contraseña de **6+ caracteres**).
 >   Después entra con ese correo. Con Firebase activo el login **valida de verdad**: un correo
 >   inventado responde *«No hay ninguna cuenta con ese correo»*.
@@ -29,13 +29,13 @@
 >
 > | Lo que muestra Perfil | Qué versión tienes |
 > |---|---|
-> | **«Conectado a Firebase (citas-medicas-e19ca)»** | ✅ **v6.2 a v6.6 — Firebase conectado** |
+> | **«Conectado a Firebase (citas-medicas-e19ca)»** | ✅ **v6.2 a v6.7 — Firebase conectado** |
 > | **«Datos de prueba (sin base de datos)»** | ❌ versión antigua (v3.0 o anterior): vuelve a descargar la última |
 >
-> **Y para confirmar que traes la v6.6** (la que arregla la agenda y el cierre de citas),
+> **Y para confirmar que traes la v6.7** (la que arregla la agenda y el cierre de citas),
 > haz estas comprobaciones:
 >
-> | Comprobación | Debe pasar en la v6.6 |
+> | Comprobación | Debe pasar en la v6.7 |
 > |---|---|
 > | Entra con un **médico que tenga citas** | Su agenda **las muestra**. Si el día consultado no tiene, dice **cuántas** hay y **en qué fecha** está la próxima |
 > | El subtítulo de «Mi Agenda» | **No** dice «Firestore no autorizó la consulta» ni «Sin conexión» si el WiFi funciona y la cuenta tiene ficha |
@@ -55,6 +55,43 @@
 > entonces.
 
 ---
+
+## 🆕 Qué arregla la v6.7
+
+**Las dos tarjetas del perfil por fin muestran números.** «Citas próximas» y «Citas
+totales» existían en la pantalla desde la v6.0 pero **nunca se rellenaban**: el código
+buscaba los dos `TextView` y no volvía a escribir en ellos, así que el perfil mostraba
+**0 y 0** aunque hubiera citas.
+
+| Síntoma que veías | Causa real | Estado |
+|---|---|---|
+| Con una cita confirmada para el 28, el perfil marcaba **0 próximas y 0 totales** | Los contadores se localizaban con `findViewById` y nadie los actualizaba. Además, la única fuente de datos era el `LiveData` de las citas del **paciente** (Room por `ownerId`), que para un médico **siempre está vacío** | ✅ **Corregido.** Cada rol cuenta lo suyo y las dos cifras se escriben |
+
+### 🔢 Qué significa cada número
+
+| Tarjeta | Qué cuenta | Con tus datos (hoy 27) |
+|---|---|---|
+| **Citas próximas** | Citas de **días posteriores a hoy** | **1** ← la del 28 |
+| **Citas totales** | Citas **de hoy** (la carga del día) | **0** ← la del 27 está cancelada |
+
+Se mantiene la lectura que pediste: *próximas* = futuro, *totales* = hoy.
+
+**Qué no se cuenta, y por qué:** las citas **canceladas** (no son trabajo futuro ni del
+día), las ya **atendidas** (ya están hechas) y las de **días pasados** que quedaron sin
+cerrar (no son próximas ni de hoy). Contarlas inflaría las tarjetas con citas sobre las
+que no hay nada que hacer.
+
+### 🔌 De dónde salen los datos de cada rol
+
+- **Médico:** de Firestore, por su `doctorId`. Es la **misma fuente** que la pantalla «Mi
+  Agenda», así que las dos cifras coinciden con lo que se ve ahí. Antes se intentaba leer
+  de Room por `ownerId`, que es el identificador del paciente: por eso daba 0.
+- **Paciente:** de sus propias citas, como antes.
+
+### ✅ Cómo comprobarlo en 30 segundos
+
+Entra como la doctora → **Perfil**. Debe mostrar **1** en «Citas próximas» y **0** en
+«Citas totales». Si vas a **Mi Agenda** y avanzas al día 28, ahí está la cita que cuenta.
 
 ## 🆕 Qué arregla la v6.6
 
@@ -81,7 +118,7 @@ ahora sí.
 
 ### ✅ Cómo comprobarlo en 30 segundos
 
-1. Descarga la **v6.6** e instálala encima (no hay que desinstalar).
+1. Descarga la **v6.7** e instálala encima (no hay que desinstalar).
 2. Entra como la doctora y abre el día **27**. Con los datos actuales debe decir
    **«La cita de este día está cancelada»**, sin ninguna tarjeta.
 3. Pulsa la flecha **→** para ir al **28**: ahí sí aparece la cita de Sofia Campos a las
@@ -378,9 +415,9 @@ opcional con **Firebase** (Authentication + Cloud Firestore) por REST.
 
 | Archivo | Enlace | Uso |
 |---|---|---|
-| **APK (v6.6)** ✅ | [⬇️ CitasMedicas-v6.6.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.6.apk) | **Instala esta.** Firebase conectado · 5.5 MB |
-| **AAB (v6.6)** | [⬇️ CitasMedicas-v6.6.aab](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.6.aab) | Publicar en Google Play (4.9 MB) |
-| Release v6.2 | [Página de la release](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v6.2) | Versión anterior (sin los arreglos de la v6.3, v6.4, v6.5 ni v6.6) |
+| **APK (v6.7)** ✅ | [⬇️ CitasMedicas-v6.7.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.7.apk) | **Instala esta.** Firebase conectado · 5.5 MB |
+| **AAB (v6.7)** | [⬇️ CitasMedicas-v6.7.aab](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.7.aab) | Publicar en Google Play (4.9 MB) |
+| Release v6.2 | [Página de la release](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v6.2) | Versión anterior (sin los arreglos de la v6.3, v6.4, v6.5, v6.6 ni v6.7) |
 | ~~v3.0~~ | [Release v3.0](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v3.0) | ⚠️ **Obsoleta**: sin Firebase, sin sincronización |
 | Todas las versiones | [Releases](https://github.com/aliamas021806-stack/citas_medicas/releases) | Historial de versiones |
 
@@ -390,44 +427,44 @@ opcional con **Firebase** (Authentication + Cloud Firestore) por REST.
 > ℹ️ **¿Por qué el APK se sirve fuera de GitHub?** Los *artifacts* de la pestaña
 > **Actions** exigen cuenta en GitHub y vienen comprimidos en `.zip`. El enlace de esta
 > entrega es una descarga **pública y directa, sin login**; cuando el propietario del
-> repositorio publique la release `v6.6`, el mismo archivo quedará además adjunto en
+> repositorio publique la release `v6.7`, el mismo archivo quedará además adjunto en
 > **[Releases](https://github.com/aliamas021806-stack/citas_medicas/releases)**.
 
-### 🔐 Verificación del APK v6.6
+### 🔐 Verificación del APK v6.7
 
 ```
-Archivo    : CitasMedicas-v6.6.apk
+Archivo    : CitasMedicas-v6.7.apk
 Bytes      : 5 750 345  (5.5 MB)
-SHA-256    : 70b3e5d6f6958ea37546c67d6aa36c7d3a21f739c89385f6374ba7cca43162d7
+SHA-256    : a3217292dd6b4f7a178d32445bad3813fe6d3d68452dca2b1feee071fc66d584
 Firma      : v1 + v2 + v3 (keystore de release)
 Cert SHA256: 3df1af33ce2aae8a300723a6509db9f061df334bad97d8a2e6ae485eff7ec5b4
 Paquete    : com.tuempresa.citasmedicas
-Versión    : 6.6 (versionCode 12)
+Versión    : 6.7 (versionCode 13)
 minSdk     : 24 (Android 7.0+)   ·   targetSdk / compileSdk: 34
 ```
 
 AAB (si vas a publicar en Google Play):
 
 ```
-Archivo    : CitasMedicas-v6.6.aab
-Bytes      : 5 122 959  (4.9 MB)
-SHA-256    : 7056aacb092cda561705250334d3d222cec31f1cc5306e0ad0082ded2e7ec955
+Archivo    : CitasMedicas-v6.7.aab
+Bytes      : 5 123 602  (4.9 MB)
+SHA-256    : 1d61080da55ef2b06b871f76383c5f243a0a2b2cc10ceaf54e2e71c0b871b01b
 ```
 
-> El certificado es **el mismo de la v6.2**, así que la v6.6 **se instala encima sin
+> El certificado es **el mismo de la v6.2**, así que la v6.7 **se instala encima sin
 > desinstalar** y conserva los datos de la app.
 
 Para comprobar que la descarga no se ha corrompido:
 
 ```bash
 # Windows (PowerShell)
-Get-FileHash CitasMedicas-v6.6.apk -Algorithm SHA256
+Get-FileHash CitasMedicas-v6.7.apk -Algorithm SHA256
 
 # macOS / Linux
-shasum -a 256 CitasMedicas-v6.6.apk
+shasum -a 256 CitasMedicas-v6.7.apk
 ```
 
-El resultado debe empezar por `70b3e5d6…`.
+El resultado debe empezar por `a3217292…`.
 
 > ⚠️ **Ojo con versiones anteriores.** Si tu archivo pesa exactamente
 > **5 749 152 bytes** y su hash empieza por `ebcfa280…`, **es la v6.4** (le falta esta
@@ -602,16 +639,17 @@ limpio con **JDK 21** y **Android SDK 34**:
 | Comprobación | Resultado |
 |---|---|
 | Compilación (`assembleDebug` / `assembleRelease` / `bundleRelease`) | ✅ **BUILD SUCCESSFUL** |
-| Pruebas automatizadas | ✅ **329 tests · 0 fallos · 0 errores** |
+| Pruebas automatizadas | ✅ **341 tests · 0 fallos · 0 errores** |
 | Android Lint | ✅ **0 errores** (sólo avisos de recursos sin usar y de layouts de tablet) |
 | Archivos Kotlin (`.kt` / `.kts`) | ✅ **0** — proyecto 100% Java |
-| APK release | 5.5 MB (5 751 527 bytes) · firmado · instalable |
-| AAB release | 4.9 MB (5 122 959 bytes) |
+| APK release | 5.5 MB (5 752 198 bytes) · firmado · instalable |
+| AAB release | 4.9 MB (5 123 602 bytes) |
 
 ### 🧪 Pruebas incluidas
 
 | Clase | Tests | Qué cubre |
 |---|---|---|
+| `ContadorDeCitasTest` | 12 | **La corrección de la v6.7**: las dos tarjetas del perfil. Fija el caso real (el 27 cancelada + el 28 confirmada → **1 próxima y 0 totales**), que varias futuras se cuenten todas, y que **no** cuenten las canceladas, las atendidas, las de días pasados ni las que no tienen fecha. Se verificó que **5 de estas pruebas fallan** con la lógica anterior |
 | `CitaFuturaNoSeCierraTest` | 14 | **Las correcciones de la v6.5 y v6.6**: reproduce el caso reportado (cita de hoy atendida + cita del 29) y comprueba que una cita de un día futuro **no** se puede cerrar y que la de ayer pendiente **sí** se puede. En la v6.6 se añade el caso exacto con las dos citas reales: **el 27 cancelada no se ve, y la del 28 sólo aparece el 28**. Se verificó que 4 de estas pruebas **fallan** con el código anterior |
 | `ConsultaAgendaRestTest` | 4 | **La corrección de la v6.4**: construye la petición **real** con un `Interceptor` de OkHttp (sin red) y comprueba que la URL es `documents:runQuery`, que el método es `POST` y que la colección viaja en el cuerpo. Comprobar el texto del fuente **no** detectaba el fallo: la declaración parecía correcta y la excepción surgía al armar la petición |
 | `ExpedienteYAgendaTest` | 13 | **Las dos correcciones de la v6.3**: el expediente no se degrada con un inicio de sesión vacío y se repara si el documento quedó en blanco; `aCampos` deja de enviar campos vacíos que borrarían lo que ya hay; la fecha de la cita se normaliza desde cualquier formato; un 401/403 por credencial se detecta para renovar el token en lugar de mostrarse como agenda vacía; y un fallo de red se explica como tal, no como falta de permisos |
@@ -701,6 +739,20 @@ sola igualdad** (sin índice compuesto, que es la causa habitual de que una cons
 devuelva 400 y la lista salga vacía sin error visible) y ordena por fecha y hora en
 memoria. Tiene selector de día anterior/siguiente y, sin red, cae a lo guardado en el
 teléfono.
+
+#### 🆕 Novedades de la v6.7 — las cifras del perfil
+
+Las tarjetas «Citas próximas» y «Citas totales» se pintaban con un 0 fijo mientras la
+base de datos sí tenía citas, que es la peor combinación: un cero no parece un fallo,
+parece un dato.
+
+| Lo que pasaba | Por qué | Cómo queda |
+|---|---|---|
+| Perfil con una cita confirmada para el 28 y **0 / 0** en las tarjetas | Los dos `TextView` se localizaban con `findViewById` y nadie escribía en ellos | Se rellenan con `ContadorDeCitas` |
+| Aunque se hubieran rellenado, el dato salía del sitio equivocado | La fuente era Room por `ownerId` (identificador del paciente), vacío para un médico | El médico cuenta desde Firestore por `doctorId`: la misma fuente que «Mi Agenda» |
+
+**Próximas** = días posteriores a hoy · **Totales** = hoy. No cuentan las canceladas, las
+atendidas ni las de días pasados.
 
 #### 🆕 Novedades de la v6.6 — cada cita, sólo en su día
 

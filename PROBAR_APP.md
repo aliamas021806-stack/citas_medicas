@@ -12,17 +12,17 @@ necesidad de Android Studio, sin emulador y sin conocimientos técnicos.
 
 **Descarga directa (no hace falta cuenta de GitHub):**
 
-### 👉 [Descargar CitasMedicas-v6.6.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.6.apk)
+### 👉 [Descargar CitasMedicas-v6.7.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.7.apk)
 
-- Tamaño: **5.5 MB** (5 751 527 bytes)
+- Tamaño: **5.5 MB** (5 752 198 bytes)
 - Versión: **6.5** (versionCode 11)
 - Requisito: **Android 7.0 o superior** (API 24+)
 - Firmado con certificado de release ✅
-- **Se instala encima de la v6.5 sin desinstalar** (mismo certificado de firma)
+- **Se instala encima de la v6.6 sin desinstalar** (mismo certificado de firma)
 
 
-> 🆕 **Esta es la v6.6.** Arregla el **cierre de citas futuras** y la **agenda por día**. Detalle completo en el
-> [README](README.md#-qué-arregla-la-v66).
+> 🆕 **Esta es la v6.7.** Arregla el **cierre de citas futuras**, la **agenda por día** y las **cifras del perfil**. Detalle completo en el
+> [README](README.md#-qué-arregla-la-v67).
 >
 > 1. **Una cita de un día futuro ya no se puede marcar como atendida.** Antes, la agenda
 >    ofrecía «Marcar como atendida» y «El paciente no acudió» en **todas** las citas
@@ -33,7 +33,11 @@ necesidad de Android Studio, sin emulador y sin conocimientos técnicos.
 > 2. **Cada cita aparece sólo en su día.** Abrir el 27 ya no muestra la cita del 28.
 >    Si el día tiene una cita **cancelada**, la pantalla lo dice («La cita de este día
 >    está cancelada») en lugar de un «No tienes citas este día» que parecía un fallo.
-> 3. **Los datos del paciente ya no se pierden** (v6.3) y **la agenda del médico carga**
+> 3. **Las dos tarjetas del perfil ya dan cifras** (v6.7). Antes mostraban siempre 0
+>    porque nadie las rellenaba, y además leían las citas del *paciente*, no las del
+>    médico. Ahora **Citas próximas** cuenta los días futuros y **Citas totales** el día
+>    de hoy: con tus datos, **1** y **0**.
+> 4. **Los datos del paciente ya no se pierden** (v6.3) y **la agenda del médico carga**
 >    (v6.4). Si vienes de la v6.3 o antes, esta versión incluye todo.
 >
 > **Cómo comprobarlo en 30 segundos:** abre el día **27** como la doctora: debe decir
@@ -52,7 +56,7 @@ necesidad de Android Studio, sin emulador y sin conocimientos técnicos.
 > ve Doctores · Mis Citas · Perfil.
 
 > ⚠️ **La v3.0 está obsoleta.** Es anterior a la integración de Firebase: no
-> sincroniza las citas con la base de datos. Descarga siempre la **v6.6**.
+> sincroniza las citas con la base de datos. Descarga siempre la **v6.7**.
 
 > Si prefieres ver todas las versiones, entra en
 > [Releases](https://github.com/aliamas021806-stack/citas_medicas/releases).
@@ -78,7 +82,7 @@ Toca **"Instalar de todas formas"**.
 Con el teléfono conectado por USB y la *Depuración USB* activada:
 
 ```bash
-adb install CitasMedicas-v6.6.apk
+adb install CitasMedicas-v6.7.apk
 ```
 
 ---
@@ -143,7 +147,7 @@ Una vez has iniciado sesión, todo lo que sigue funciona **aunque te quedes sin 
 - **Aquí puedes comprobar la versión:** bajo tu correo hay una etiqueta gris.
   Debe decir **«Conectado a Firebase (citas-medicas-e19ca)»**.
   Si dice **«Datos de prueba (sin base de datos)»**, tienes instalada una versión
-  antigua (v3.0 o anterior): desinstálala e instala la **v6.6**.
+  antigua (v3.0 o anterior): desinstálala e instala la **v6.7**.
 - Los contadores muestran **citas próximas** y **total**.
 - 🆕 **Y confirma el rol**: si eres **administrador** debe aparecer la pestaña
   **«Médicos»** en la barra inferior; si eres **médico**, **«Mi Agenda»**.
@@ -184,24 +188,24 @@ Una vez has iniciado sesión, todo lo que sigue funciona **aunque te quedes sin 
 
 Si quieres comprobar que el archivo descargado es exactamente el que generó la CI:
 
-**SHA-256** (APK de la `v6.6`):
+**SHA-256** (APK de la `v6.7`):
 
 ```
-70b3e5d6f6958ea37546c67d6aa36c7d3a21f739c89385f6374ba7cca43162d7
+a3217292dd6b4f7a178d32445bad3813fe6d3d68452dca2b1feee071fc66d584
 ```
 
-Tamaño exacto: **5 751 527 bytes** (5.5 MB).
+Tamaño exacto: **5 752 198 bytes** (5.5 MB).
 
 Comprobar en Linux/macOS:
 
 ```bash
-sha256sum CitasMedicas-v6.6.apk
+sha256sum CitasMedicas-v6.7.apk
 ```
 
 En Windows (PowerShell):
 
 ```powershell
-Get-FileHash CitasMedicas-v6.6.apk -Algorithm SHA256
+Get-FileHash CitasMedicas-v6.7.apk -Algorithm SHA256
 ```
 
 > ⚠️ Si el resultado empieza por `ebcfa280…` y el archivo pesa 5 749 152 bytes, es la

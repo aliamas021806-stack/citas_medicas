@@ -17,8 +17,8 @@ import com.google.android.material.button.MaterialButton;
 import com.tuempresa.citasmedicas.R;
 import com.tuempresa.citasmedicas.data.RepositoryProvider;
 import com.tuempresa.citasmedicas.model.Appointment;
-import com.tuempresa.citasmedicas.model.AppointmentStatus;
 import com.tuempresa.citasmedicas.model.User;
+import com.tuempresa.citasmedicas.util.ContadorDeCitas;
 import com.tuempresa.citasmedicas.util.SessionManager;
 import com.tuempresa.citasmedicas.viewmodel.AppointmentViewModel;
 
@@ -40,6 +40,8 @@ public class ProfileFragment extends Fragment {
     /** Tarjeta de la ficha profesional: sólo se muestra a los médicos. */
     private CardView cardFichaMedico;
     private TextView tvDoctorEspecialidad, tvDoctorHospital, tvDoctorTelefono;
+    /** Evita pedir la agenda del médico más de una vez por visita al perfil. */
+    private boolean medicoConsultado;
 
     @Nullable
     @Override
@@ -121,6 +123,11 @@ public class ProfileFragment extends Fragment {
 
         if (esMedico) {
             cargarFichaDelMedico();
+            // Las tarjetas del médico se piden aquí de forma explícita. El observador de
+            // arriba escucha las citas del PACIENTE (Room por ownerId), que para un médico
+            // siempre está vacío: si se dejara sólo a ese observador, las dos cifras
+            // quedarían en 0 aunque haya citas, que es justo lo que se reportó.
+            cargarCitasDelMedico();
         } else {
             // El perfil del paciente se pinta en dos tiempos. Primero con lo que hay en
             // este teléfono (respuesta inmediata, funciona sin red) y después con el
@@ -593,18 +600,92 @@ public class ProfileFragment extends Fragment {
         return s;
     }
 
+    /**
+     * Rellena las dos tarjetas del perfil.
+     * <p>
+     * <b>El fallo que corrige.</b> Las tarjetas se buscaban con {@code findViewById} y
+     * nunca se volvían a escribir, así que el perfil mostraba <b>0 y 0</b> siempre. Y,
+     * aunque se hubieran rellenado, el dato salía del sitio equivocado: este
+     * {@code LiveData} observa las citas del <b>paciente</b> guardadas en el teléfono
+     * ({@code ownerId} = usuario en sesión), que para un médico siempre está vacío. Por
+     * eso la doctora con una cita confirmada para el 28 veía «0 próximas».
+     * <p>
+     * Ahora cada rol cuenta lo suyo: el médico su agenda (desde Firestore, como la
+     * pantalla «Mi Agenda»), el paciente sus propias citas. En los dos casos la cuenta
+     * la hace {@link ContadorDeCitas}, que separa <b>próximas</b> (días futuros) de
+     * <b>de hoy</b> e ignora canceladas y atendidas.
+     */
     private void updateStats(List<Appointment> list) {
-        int total = list != null ? list.size() : 0;
-        int upcoming = 0;
-        if (list != null) {
-            for (Appointment e : list) {
-                if (e.getStatus() == AppointmentStatus.CONFIRMED) {
-                    upcoming++;
-                }
-            }
+        boolean esMedico = currentUser != null && currentUser.getRole() != null
+                && currentUser.getRole().isDoctor();
+        if (esMedico) {
+            // La agenda del médico la pide cargarCitasDelMedico() desde onViewCreated.
+            // Este observador sólo trae las citas del paciente guardadas en el teléfono.
+            return;
         }
-        tvTotal.setText(String.valueOf(total));
-        tvUpcoming.setText(String.valueOf(upcoming));
+        pintarResumen(ContadorDeCitas.resumir(list));
+    }
+
+    /**
+     * Cuenta las citas del médico desde Firestore.
+     * <p>
+     * No se usa {@link AppointmentViewModel} porque ese ViewModel observa Room filtrado
+     * por {@code ownerId}, que es el identificador del paciente. La agenda del médico
+     * vive en Firestore bajo su {@code doctorId}: es la misma fuente que usa la pantalla
+     * «Mi Agenda», así que las dos cifras coinciden con lo que se ve ahí.
+     */
+    private void cargarCitasDelMedico() {
+        if (!isAdded()) {
+            return;
+        }
+        String doctorId = SessionManager.getInstance(requireContext()).getDoctorId();
+        if (doctorId == null || doctorId.trim().isEmpty()) {
+            // Sin ficha vinculada no hay citas que contar. Se deja 0 y no se inventa.
+            pintarResumen(new ContadorDeCitas.Resumen(0, 0));
+            return;
+        }
+        if (medicoConsultado) {
+            return;     // ya se pidió en esta visita al perfil
+        }
+        medicoConsultado = true;
+
+        new com.tuempresa.citasmedicas.data.firebase.FirestoreDoctorAgendaRepository(
+                requireContext().getApplicationContext())
+                .cargarAgenda(doctorId,
+                        new com.tuempresa.citasmedicas.data.firebase
+                                .FirestoreDoctorAgendaRepository.AgendaCallback() {
+                            @Override
+                            public void onAgenda(@NonNull List<Appointment> citas,
+                                                 boolean desdeNube,
+                                                 @Nullable String aviso) {
+                                if (!isAdded()) {
+                                    return;
+                                }
+                                // Las citas llegan con independencia de que Firestore
+                                // haya avisado de un problema de permisos o de red: si
+                                // es el respaldo local, es lo único que hay y vale más
+                                // que mostrar un 0 que no es cierto.
+                                pintarResumen(ContadorDeCitas.resumir(citas));
+                            }
+
+                            @Override
+                            public void onError(@NonNull String mensaje) {
+                                if (!isAdded()) {
+                                    return;
+                                }
+                                pintarResumen(new ContadorDeCitas.Resumen(0, 0));
+                            }
+                        });
+    }
+
+    /** Escribe las dos cifras en sus tarjetas. */
+    private void pintarResumen(@NonNull ContadorDeCitas.Resumen resumen) {
+        if (tvUpcoming != null) {
+            tvUpcoming.setText(String.valueOf(resumen.proximas));
+        }
+        if (tvTotal != null) {
+            tvTotal.setText(String.valueOf(resumen.deHoy));
+        }
     }
 
     private void logout() {
