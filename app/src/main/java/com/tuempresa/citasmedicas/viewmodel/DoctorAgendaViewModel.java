@@ -44,6 +44,15 @@ public class DoctorAgendaViewModel extends AndroidViewModel {
     private final MutableLiveData<List<Appointment>> pendientes = new MutableLiveData<>();
     /** Citas ya atendidas del día consultado. */
     private final MutableLiveData<List<Appointment>> atendidasS = new MutableLiveData<>();
+    /**
+     * Citas <b>canceladas</b> del día consultado.
+     * <p>
+     * No se pintan como tarjetas (una cita cancelada no pide trabajo), pero se cuentan
+     * para que el estado vacío pueda decir la verdad: «este día no tiene citas» y «la
+     * cita de este día está cancelada» son cosas distintas. Confundirlas fue el motivo
+     * del reporte de la v6.6.
+     */
+    private final MutableLiveData<Integer> canceladasDelDia = new MutableLiveData<>(0);
     /** Fecha del día que se está mostrando, en formato {@code yyyy-MM-dd}. */
     private final MutableLiveData<String> dia = new MutableLiveData<>();
     /** {@code true} si los datos vienen de Firestore y no del respaldo local. */
@@ -92,6 +101,17 @@ public class DoctorAgendaViewModel extends AndroidViewModel {
     /** Citas ya atendidas del día consultado. */
     public LiveData<List<Appointment>> getAtendidas() {
         return atendidasS;
+    }
+
+    /**
+     * Cuántas citas del día consultado están <b>canceladas</b>.
+     * <p>
+     * La pantalla lo usa para explicar el día vacío: si hay una cita y no se ve ninguna
+     * tarjeta, el usuario tiene que saber que está cancelada y no que la app la ha
+     * perdido.
+     */
+    public LiveData<Integer> getCanceladasDelDia() {
+        return canceladasDelDia;
     }
 
     public LiveData<String> getDia() {
@@ -158,24 +178,37 @@ public class DoctorAgendaViewModel extends AndroidViewModel {
     private void publicarDelDia() {
         String actual = dia.getValue() != null ? dia.getValue() : hoy();
         List<Appointment> delDia = FirestoreDoctorAgendaRepository.deHoy(todas, actual);
-        agenda.setValue(Resource.success(delDia));
 
-        // Dos grupos explícitos: lo que falta por atender y lo ya atendido del día.
-        // El histórico no se limita al día en el primer grupo a propósito: si quedó una
-        // cita pendiente de ayer, esconderla sería peor que mostrarla fuera de fecha.
+        // Tres grupos explícitos, todos acotados al día consultado. Antes las pendientes
+        // no se filtraban por fecha, así que abrir el 27 mostraba la cita del 28: el
+        // médico veía un día que no era el que tenía delante.
         pendientes.setValue(FirestoreDoctorAgendaRepository.pendientes(todas, actual));
         atendidasS.setValue(FirestoreDoctorAgendaRepository.atendidas(todas, actual));
-
+        canceladasDelDia.setValue(
+                FirestoreDoctorAgendaRepository.canceladas(todas, actual).size());
         otrasFechas.setValue(sugerenciaDeOtrasFechas(delDia, todas, actual));
+
+        // La señal de «carga terminada» va la última a propósito: la pantalla repinta
+        // con las tres listas ya actualizadas, así no se ve un fotograma con los datos
+        // del día anterior al cambiar de fecha.
+        agenda.setValue(Resource.success(delDia));
     }
 
     /**
-     * Si el día consultado está vacío pero el médico tiene citas en otras fechas, explica
-     * cuántas y cuál es la más próxima.
+     * Si el día consultado está vacío pero el médico tiene citas <b>pendientes</b> en
+     * otras fechas, explica cuántas y cuál es la más próxima.
      * <p>
      * Evita el mensaje engañoso «No tienes citas este día» cuando la agenda sí tiene
      * contenido: es lo que se reportó (la doctora Carmen tenía una cita confirmada y su
      * pantalla decía que no tenía ninguna).
+     * <p>
+     * <b>Sólo cuentan las citas que requieren trabajo.</b> Desde la v6.6 se descartan las
+     * canceladas y las ya atendidas: si el médico cancela la cita del día, la pantalla
+     * debe decir que ese día no tiene nada, no mandarle a otra fecha por una cita que ya
+     * no existe. Una cita cancelada en <i>otro</i> día tampoco es una sugerencia útil.
+     * <p>
+     * Y sólo se sugieren fechas <b>distintas</b> a la consultada: repetir la misma fecha
+     * («tienes 0 citas el 27, la más próxima el 27») no aportaría nada.
      *
      * @return el texto a mostrar, o {@code null} si no hay nada que sugerir
      */
@@ -184,17 +217,33 @@ public class DoctorAgendaViewModel extends AndroidViewModel {
                                           @Nullable List<Appointment> todas,
                                           @NonNull String diaConsultado) {
         if (delDia != null && !delDia.isEmpty()) {
-            return null;
+            return null;    // el día tiene contenido: no hay nada que sugerir
         }
         if (todas == null || todas.isEmpty()) {
             return null;
         }
-        // La más cercana al día consultado: es a la que el médico querrá saltar.
-        Appointment proxima = null;
+        // Sólo se cuenta lo que sigue pendiente y cae en otra fecha.
+        List<Appointment> candidatas = new ArrayList<>();
         for (Appointment a : todas) {
             if (a == null || a.getDate() == null || a.getDate().trim().isEmpty()) {
                 continue;
             }
+            AppointmentStatus estado = a.getStatus() != null
+                    ? a.getStatus() : AppointmentStatus.CONFIRMED;
+            if (!estado.esPendiente()) {
+                continue;   // cancelada o ya atendida: no es una cita por ver
+            }
+            if (diaConsultado.equals(a.getDate())) {
+                continue;
+            }
+            candidatas.add(a);
+        }
+        if (candidatas.isEmpty()) {
+            return null;
+        }
+        // La más cercana al día consultado: es a la que el médico querrá saltar.
+        Appointment proxima = null;
+        for (Appointment a : candidatas) {
             if (proxima == null) {
                 proxima = a;
                 continue;
@@ -209,7 +258,7 @@ public class DoctorAgendaViewModel extends AndroidViewModel {
         if (proxima == null) {
             return null;
         }
-        int total = todas.size();
+        int total = candidatas.size();
         return "Tienes " + total + (total == 1 ? " cita" : " citas")
                 + " en otra" + (total == 1 ? " fecha" : "s fecha")
                 + ", la más próxima el " + proxima.getDate()

@@ -104,6 +104,8 @@ public class AgendaPrioridadTest {
         assertEquals("general", AdminDoctoresViewModel.especialidadIdDesde("   "));
     }
     private static final String AYER = "2026-11-25";
+    /** El día siguiente a {@link #HOY}: una cita que todavía no toca. */
+    private static final String MANANA = "2026-11-27";
 
     /** Cita mínima para las pruebas. */
     private static Appointment cita(String id, String fecha, String hora,
@@ -244,22 +246,43 @@ public class AgendaPrioridadTest {
     }
 
     /**
-     * Si quedó una cita pendiente de ayer, esconderla sería peor que mostrarla fuera de
-     * fecha: el médico necesita resolverla. Por eso las pendientes no se limitan al día.
+     * <b>Cada cita se muestra sólo el día que le corresponde.</b>
+     * <p>
+     * Antes (v6.5) las pendientes no se filtraban por fecha y una cita de ayer se
+     * arrastraba a la agenda de hoy «para no perderla». El usuario reportó justo la
+     * consecuencia contraria: al abrir el 27 aparecía la cita del 28, así que la
+     * pantalla mostraba un día que no era el que tenía delante. Ahora el filtro es
+     * estricto y para revisar otro día están las flechas de la cabecera.
      */
     @Test
-    public void unaPendienteDeAyerSigueAvisandoPeroVaDespuesDeLasDeHoy() {
+    public void unaPendienteDeAyerNoSeCuelaEnLaAgendaDeHoy() {
         List<Appointment> todas = new ArrayList<>();
         todas.add(cita("vieja", AYER, "08:00", AppointmentStatus.CONFIRMED));
         todas.add(cita("nueva", HOY, "12:00", AppointmentStatus.CONFIRMED));
 
-        List<Appointment> pendientes =
+        List<Appointment> deHoy =
                 FirestoreDoctorAgendaRepository.pendientes(todas, HOY);
 
-        assertEquals(2, pendientes.size());
-        // La de hoy primero, aunque la de ayer sea más temprana en el calendario.
-        assertEquals("nueva", pendientes.get(0).getId());
-        assertEquals("vieja", pendientes.get(1).getId());
+        assertEquals("Sólo la cita del día consultado", 1, deHoy.size());
+        assertEquals("nueva", deHoy.get(0).getId());
+
+        // Y la de ayer sigue existiendo: se ve al navegar a su fecha.
+        List<Appointment> deAyer =
+                FirestoreDoctorAgendaRepository.pendientes(todas, AYER);
+        assertEquals(1, deAyer.size());
+        assertEquals("vieja", deAyer.get(0).getId());
+    }
+
+    /** Una cita futura no puede aparecer en la agenda de hoy: todavía no toca. */
+    @Test
+    public void unaPendienteFuturaNoApareceHastaSuDia() {
+        List<Appointment> todas = new ArrayList<>();
+        todas.add(cita("futura", MANANA, "16:00", AppointmentStatus.CONFIRMED));
+
+        assertTrue("El 26 no se ve una cita del 27",
+                FirestoreDoctorAgendaRepository.pendientes(todas, HOY).isEmpty());
+        assertEquals("El 27 sí se ve", 1,
+                FirestoreDoctorAgendaRepository.pendientes(todas, MANANA).size());
     }
 
     /**

@@ -121,6 +121,19 @@ public class AgendaDoctorFragment extends Fragment {
         // aparezca y desaparezca con el contenido real.
         viewModel.getPendientes().observe(getViewLifecycleOwner(), p -> pintarSecciones());
         viewModel.getAtendidas().observe(getViewLifecycleOwner(), a -> pintarSecciones());
+        // El número de canceladas del día no se pinta como lista, pero cambia el mensaje
+        // del estado vacío: un día con la cita cancelada no es un día sin citas.
+        viewModel.getCanceladasDelDia().observe(getViewLifecycleOwner(), c -> {
+            this.canceladasDelDia = (c != null) ? c : 0;
+            pintarSecciones();
+        });
+        // La sugerencia de otras fechas se calculaba en el ViewModel desde la v6.3 pero
+        // nunca se llegaba a pintar; sin ella, un día vacío con citas en otra fecha seguía
+        // diciendo «No tienes citas este día».
+        viewModel.getOtrasFechas().observe(getViewLifecycleOwner(), s -> {
+            this.otrasFechas = (s != null && !s.trim().isEmpty()) ? s : null;
+            pintarSecciones();
+        });
 
         viewModel.getErrorEstado().observe(getViewLifecycleOwner(), mensaje -> {
             if (mensaje != null && !mensaje.trim().isEmpty()) {
@@ -139,6 +152,13 @@ public class AgendaDoctorFragment extends Fragment {
     /** Guarda el aviso de lectura para que el estado vacío no mienta. */
     @Nullable
     private String avisoLectura;
+
+    /** Sugerencia de otras fechas, o {@code null} si el día tiene citas. */
+    @Nullable
+    private String otrasFechas;
+
+    /** Cuántas citas del día consultado están canceladas. */
+    private int canceladasDelDia;
 
     /**
      * Refleja si Firestore permitió leer la agenda.
@@ -192,15 +212,38 @@ public class AgendaDoctorFragment extends Fragment {
             if (emptyState != null) {
                 emptyState.setVisibility(View.VISIBLE);
             }
+
+            // El mensaje del día vacío tiene cuatro causas distintas y cada una se
+            // explica con sus propias palabras. Decir siempre «No tienes citas este día»
+            // fue justo lo que confundió: un día con la cita cancelada o un día sin
+            // citas pero con citas en otra fecha no son lo mismo.
+            String titulo;
+            String pista;
+            if (avisoLectura != null) {
+                // 1. Firestore no dejó leer: no es que no haya citas.
+                titulo = getString(R.string.agenda_lectura_bloqueada);
+                pista = avisoLectura;
+            } else if (canceladasDelDia > 0) {
+                // 2. Hay cita, pero está cancelada: no requiere trabajo.
+                titulo = getResources().getQuantityString(
+                        R.plurals.agenda_dia_canceladas, canceladasDelDia, canceladasDelDia);
+                pista = getString(R.string.agenda_dia_canceladas_hint);
+            } else if (otrasFechas != null) {
+                // 3. Este día está libre, pero hay citas pendientes en otra fecha.
+                titulo = getString(R.string.agenda_sin_citas);
+                pista = otrasFechas;
+            } else {
+                // 4. No hay nada agendado, ni en este día ni en ningún otro.
+                titulo = getString(R.string.agenda_sin_citas);
+                pista = getString(R.string.agenda_sin_citas_hint);
+            }
+
             if (tvEmptyTitle != null) {
-                tvEmptyTitle.setText(avisoLectura != null
-                        ? R.string.agenda_lectura_bloqueada
-                        : R.string.agenda_sin_citas);
+                tvEmptyTitle.setText(titulo);
             }
             if (tvEmptyHint != null) {
                 tvEmptyHint.setVisibility(View.VISIBLE);
-                tvEmptyHint.setText(avisoLectura != null
-                        ? avisoLectura : getString(R.string.agenda_sin_citas_hint));
+                tvEmptyHint.setText(pista);
             }
             return;
         }

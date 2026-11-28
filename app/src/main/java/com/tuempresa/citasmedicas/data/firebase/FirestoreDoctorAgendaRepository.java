@@ -482,45 +482,43 @@ public class FirestoreDoctorAgendaRepository {
     }
 
     /**
-     * Citas que <b>faltan por atender</b>, con las de hoy primero.
+     * Citas que <b>faltan por atender</b> <b>en el día consultado</b>, por hora ascendente.
      * <p>
      * Es el grupo que el médico necesita ver al abrir la agenda, así que se ordena por
-     * prioridad y no sólo por hora:
-     * <ol>
-     *   <li>Primero las del día que se está mirando.</li>
-     *   <li>Dentro de ese día, por hora ascendente: la siguiente consulta es la que
-     *       apremia.</li>
-     * </ol>
+     * hora: la siguiente consulta es la que apremia.
+     * <p>
      * Se incluye {@link AppointmentStatus#NO_SHOW} porque una inasistencia también
      * exige una decisión (reprogramar o cerrar el hueco).
+     * <p>
+     * <b>Corrección de la v6.6: cada cita se ve sólo en su día.</b> Hasta la v6.5 esta
+     * función devolvía <i>todas</i> las citas pendientes del médico, sin mirar la fecha,
+     * así que al abrir el 27 aparecía también la cita del 28. Además se incluían las
+     * citas de días anteriores para no «perderlas», con lo que una cita de dentro de un
+     * mes podía colarse en la agenda de hoy. Eso es justo lo que resultaba confuso: el
+     * médico veía el día equivocado.
+     * <p>
+     * Ahora el filtro es estricto: {@code dia.equals(a.getDate())}. Para revisar otro
+     * día están las flechas de la cabecera, y una cita que quedó sin cerrar se recupera
+     * navegando a su fecha. Una cita <b>cancelada</b> no entra en este grupo en ningún
+     * caso: no requiere trabajo.
      */
     @NonNull
     public static List<Appointment> pendientes(@NonNull List<Appointment> citas,
                                                @NonNull String dia) {
         List<Appointment> resultado = new ArrayList<>();
         for (Appointment a : citas) {
+            if (!dia.equals(a.getDate())) {
+                continue;   // cada cita se muestra el día que le corresponde
+            }
             AppointmentStatus estado = a.getStatus() != null
                     ? a.getStatus() : AppointmentStatus.CONFIRMED;
-            if (estado.esPendiente()) {
-                resultado.add(a);
-                continue;
+            if (!estado.esPendiente()) {
+                continue;   // atendidas y canceladas no piden acción
             }
-            // Una cita cerrada con fecha posterior al día consultado no es un histórico
-            // válido (no ha ocurrido todavía). Se muestra aquí para que el médico pueda
-            // corregirla, en lugar de esconderla entre las atendidas.
-            if (estado.esAtendida() && !AppointmentStatus.esHoyOAntes(a.getDate(), dia)) {
-                resultado.add(a);
-            }
+            resultado.add(a);
         }
-        Collections.sort(resultado, (a, b) -> {
-            // El día consultado va primero; el resto mantiene el orden cronológico.
-            boolean aEsDeHoy = dia.equals(a.getDate());
-            boolean bEsDeHoy = dia.equals(b.getDate());
-            if (aEsDeHoy != bEsDeHoy) {
-                return aEsDeHoy ? -1 : 1;
-            }
-            return compararFechaYHora(a, b);
-        });
+        // Todas son del mismo día, así que basta ordenar por hora.
+        Collections.sort(resultado, FirestoreDoctorAgendaRepository::compararFechaYHora);
         return resultado;
     }
 
@@ -531,12 +529,10 @@ public class FirestoreDoctorAgendaRepository {
      * lo que queda por hacer. Firestore no admite la consulta por estado sin un índice
      * compuesto, así que el filtro se hace en memoria (igual que la fecha).
      * <p>
-     * <b>Blindaje añadido en la v6.5.</b> Una cita {@code Attended}/{@code NoShow} con
-     * fecha <b>posterior</b> al día consultado no puede ser un histórico real: nadie ha
-     * podido atender todavía una consulta que no ha llegado. Antes bastaba con mirar el
-     * estado, así que una cita futura marcada por error aparecía como atendida; ahora se
-     * excluye del histórico y se muestra entre las pendientes, que es donde el médico
-     * puede hacer algo con ella.
+     * El histórico también está acotado al día, por el mismo motivo que
+     * {@link #pendientes(List, String)}: una cita futura marcada como atendida no puede
+     * aparecer como histórico del día que se está mirando, porque no ha ocurrido. Y una
+     * atendida de ayer no debe engordar la lista de hoy: para eso están las flechas.
      */
     @NonNull
     public static List<Appointment> atendidas(@NonNull List<Appointment> citas,
@@ -548,12 +544,29 @@ public class FirestoreDoctorAgendaRepository {
             if (!estado.esAtendida() || !dia.equals(a.getDate())) {
                 continue;
             }
-            if (!AppointmentStatus.esHoyOAntes(a.getDate(), dia)) {
-                continue;   // cerrada antes de ocurrir: no es histórico, es un error
-            }
             resultado.add(a);
         }
         Collections.sort(resultado, FirestoreDoctorAgendaRepository::compararFechaYHora);
+        return resultado;
+    }
+
+    /**
+     * Citas <b>canceladas</b> del día consultado.
+     * <p>
+     * No se llegan a pintar como tarjetas —una cita cancelada no pide trabajo—, pero se
+     * cuentan para poder explicar el día vacío: «no hay citas pendientes» y «la cita de
+     * este día está cancelada» son dos situaciones distintas y confundirlas fue el
+     * origen del reporte de la v6.6.
+     */
+    @NonNull
+    public static List<Appointment> canceladas(@NonNull List<Appointment> citas,
+                                               @NonNull String dia) {
+        List<Appointment> resultado = new ArrayList<>();
+        for (Appointment a : citas) {
+            if (a.getStatus() == AppointmentStatus.CANCELLED && dia.equals(a.getDate())) {
+                resultado.add(a);
+            }
+        }
         return resultado;
     }
 

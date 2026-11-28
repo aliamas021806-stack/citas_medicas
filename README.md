@@ -6,13 +6,13 @@
 >
 > **Descarga directa del APK, sin cuenta de GitHub y sin Android Studio:**
 >
-> ## 📲 [⬇️ Descargar CitasMedicas-v6.5.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.5.apk)
+> ## 📲 [⬇️ Descargar CitasMedicas-v6.6.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.6.apk)
 >
 > *(enlace directo al binario; la release de GitHub aún no tiene el archivo adjunto)*
 >
-> - **Android 7.0+** · 5.5 MB (5 750 345 bytes) · firmado y listo para instalar
+> - **Android 7.0+** · 5.5 MB (5 751 527 bytes) · firmado y listo para instalar
 > - ✅ **Esta es la versión con Firebase conectado.** La v3.0 es anterior a la integración: no sincroniza nada.
-> - **Se instala encima de la v6.4 sin desinstalar** (mismo certificado de firma).
+> - **Se instala encima de la v6.5 sin desinstalar** (mismo certificado de firma).
 > - **Primero pulsa «Registro»** y crea tu cuenta (nombre, edad, correo y contraseña de **6+ caracteres**).
 >   Después entra con ese correo. Con Firebase activo el login **valida de verdad**: un correo
 >   inventado responde *«No hay ninguna cuenta con ese correo»*.
@@ -29,13 +29,13 @@
 >
 > | Lo que muestra Perfil | Qué versión tienes |
 > |---|---|
-> | **«Conectado a Firebase (citas-medicas-e19ca)»** | ✅ **v6.2, v6.3 o v6.4 — Firebase conectado** |
+> | **«Conectado a Firebase (citas-medicas-e19ca)»** | ✅ **v6.2 a v6.6 — Firebase conectado** |
 > | **«Datos de prueba (sin base de datos)»** | ❌ versión antigua (v3.0 o anterior): vuelve a descargar la última |
 >
-> **Y para confirmar que traes la v6.5** (la que arregla la agenda y el cierre de citas),
+> **Y para confirmar que traes la v6.6** (la que arregla la agenda y el cierre de citas),
 > haz estas comprobaciones:
 >
-> | Comprobación | Debe pasar en la v6.5 |
+> | Comprobación | Debe pasar en la v6.6 |
 > |---|---|
 > | Entra con un **médico que tenga citas** | Su agenda **las muestra**. Si el día consultado no tiene, dice **cuántas** hay y **en qué fecha** está la próxima |
 > | El subtítulo de «Mi Agenda» | **No** dice «Firestore no autorizó la consulta» ni «Sin conexión» si el WiFi funciona y la cuenta tiene ficha |
@@ -55,6 +55,37 @@
 > entonces.
 
 ---
+
+## 🆕 Qué arregla la v6.6
+
+**Cada cita se muestra únicamente el día que le corresponde.** La v6.5 trajo un efecto
+secundario: para no «perder» una cita que quedó abierta, el grupo de pendientes dejaba
+de filtrar por fecha. El resultado era que al abrir el **27** aparecía también la cita
+del **28**, y el médico veía un día que no era el que tenía delante.
+
+| Síntoma que veías | Causa real | Estado |
+|---|---|---|
+| «Al entrar en la agenda del 27 me aparece la cita del 28» | `pendientes()` no filtraba por fecha: devolvía **todas** las citas pendientes del médico | ✅ **Corregido.** Filtro estricto por día |
+| «El 27 tiene una cita cancelada, pero la pantalla dice *No tienes citas este día*» | La cita cancelada no se pinta (correcto, no requiere trabajo) pero el mensaje no lo explicaba | ✅ **Corregido.** El día dice **«La cita de este día está cancelada»** |
+
+### 🗓️ La regla, en una frase
+
+> Una cita se ve **sólo en su día**, y **sólo si requiere trabajo** (confirmada,
+> pendiente o inasistencia). Para ver otro día están las flechas de la cabecera.
+
+Un día con una cita **cancelada** no muestra tarjetas, sino un aviso explícito: una cita
+cancelada no pide atención, pero tampoco es un día sin citas y no debe parecer que la app
+la perdió. Un día **libre** con citas en otra fecha dice cuántas hay y dónde está la
+próxima; esa sugerencia se calculaba desde la v6.3 pero **nunca se llegaba a pintar**, y
+ahora sí.
+
+### ✅ Cómo comprobarlo en 30 segundos
+
+1. Descarga la **v6.6** e instálala encima (no hay que desinstalar).
+2. Entra como la doctora y abre el día **27**. Con los datos actuales debe decir
+   **«La cita de este día está cancelada»**, sin ninguna tarjeta.
+3. Pulsa la flecha **→** para ir al **28**: ahí sí aparece la cita de Sofia Campos a las
+   16:00, en estado **Programada** (hoy todavía no ha llegado ese día).
 
 ## 🆕 Qué arregla la v6.5
 
@@ -85,49 +116,11 @@ pendientes, incluidas las de días que aún no han llegado.
 | `AgendaDoctorAdapter` | Los botones exigen además que la fecha haya llegado; se limpian en cada `bind` (antes un `RecyclerView` reciclado podía arrastrar el estado de otra fila) |
 | `AgendaDoctorAdapter.pintarEstado` | Una cita confirmada de un día futuro se muestra como **«Programada»**, no «Confirmada»: la tarjeta no puede dar a entender que ya pasó |
 | `FirestoreDoctorAgendaRepository.cambiarEstado` | **Defensa en la capa de datos**: si llega una orden de cerrar una cita futura, se rechaza con un mensaje. No depende de que la interfaz acierte |
-| `FirestoreDoctorAgendaRepository.pendientes / atendidas` | Una cita cerrada con fecha posterior al día consultado no cuenta como histórico: vuelve a las pendientes para poder corregirla |
+| `FirestoreDoctorAgendaRepository.pendientes / atendidas` | Una cita cerrada con fecha posterior al día consultado no cuenta como histórico. <br>⚠️ **Matizado en la v6.6:** la primera versión devolvía esas citas al grupo de pendientes *del día que se estaba mirando*, así que la cita del 28 aparecía el 27. Ahora el filtro por día es estricto y cada cita se ve sólo en su fecha |
 
 > 🩹 **Dato reparado en la base real.** La cita del 28 que había quedado `Attended` por
 > este fallo se devolvió a `Confirmed` con el mismo `PATCH` + `updateMask` que usa la app
 > (sólo el campo `status`, sin tocar paciente, fecha ni motivo).
-
-
-**La agenda del médico por fin funciona.** Hasta la v6.3 no fue un problema de datos ni
-de permisos ni de la hora de la cita: **la consulta nunca se enviaba**.
-
-| Síntoma que veías | Causa real | Estado |
-|---|---|---|
-| «En `appointments` la doctora tiene su cita, pero al entrar con su perfil dice **«No tienes citas este día»**, o **«Firestore no autorizó la consulta»**, o **«Sin conexión»** con el WiFi funcionando» | La consulta estaba declarada como `@POST("./{collection}:runQuery")`. Retrofit valida **todos** los `@Path` contra su patrón de travesía de rutas y, si el valor final empieza por `./`, lanza `IllegalArgumentException: @Path parameters shouldn't perform path traversal` **antes de enviar nada**. Como el `./` estaba en la plantilla, fallaba **siempre**. Y la ruta resultante (`documents/appointments:runQuery`) tampoco era la de la API | ✅ **Corregido.** La petición sale con la URL correcta y devuelve `200` con la cita |
-
-### 🔍 Por qué nunca funcionó
-
-1. Para evitar un `Malformed URL` con los dos puntos, alguien puso `./` delante de la
-   ruta. En la **API de Auth** eso es correcto, porque esas rutas **no llevan `@Path`**.
-2. Pero `runQuery` **sí** lleva `@Path("collection")`, y Retrofit comprueba el valor ya
-   sustituido: `"./appointments:runQuery"` empieza por `./` → excepción.
-3. La excepción ocurría al **construir** la petición, no al enviarla, así que el mensaje
-   que llegaba a la pantalla era el texto de la excepción. La app lo interpretaba como
-   permiso denegado o como falta de red, y caía al respaldo local vacío.
-4. Encima, `runQuery` **no cuelga de la colección**: es `documents:runQuery` y la
-   colección viaja en el cuerpo (`structuredQuery.from[].collectionId`).
-
-### 🔧 Lo que se cambió
-
-| Pieza | Cambio |
-|---|---|
-| `FirestoreApi.runQuery` | Pasa a `@POST` + `@Url`, con la URL completa. Sin `@Path` no hay comprobación de travesía que pueda fallar |
-| `FirebaseConfig.firestoreQueryUrl()` *(nuevo)* | Compone `.../databases/(default)/documents:runQuery` en un único sitio |
-| `FirestoreDoctorAgendaRepository` | Usa esa URL; el filtro por `doctorId` sigue siendo una igualdad y el orden se hace en memoria (sin índices) |
-| `avisoDeRed` | Un fallo al **preparar** la petición ya no se anuncia como «sin conexión» |
-| `strings.xml` + `AgendaDoctorFragment` | Tercer texto para ese caso: «No se pudo consultar la agenda en Firestore» |
-| `ConsultaAgendaRestTest` *(nuevo)* | 4 pruebas que **construyen la petición real** con un `Interceptor` de OkHttp y verifican URL, método y cuerpo. Comprobar el texto del fuente **no** habría detectado el fallo |
-
-> ✅ **Verificado contra la base real** con la cuenta `medico.demo02@example.com`:
-> login `200` → `role: doctor`, `doctorId: doc_medico_demo02_example_com` → consulta
-> `200` con **1 cita** (`2026-11-27 16:00`, Sofia Campos, Ginecología, `Confirmed`).
->
-> ⏰ **La hora de la cita no influye.** La app trae **todas** las citas del médico y
-> filtra el día en memoria, así que una cita de las 16:00 se ve aunque sean las 18:08.
 
 ---
 
@@ -385,9 +378,9 @@ opcional con **Firebase** (Authentication + Cloud Firestore) por REST.
 
 | Archivo | Enlace | Uso |
 |---|---|---|
-| **APK (v6.5)** ✅ | [⬇️ CitasMedicas-v6.5.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.5.apk) | **Instala esta.** Firebase conectado · 5.5 MB |
-| **AAB (v6.5)** | [⬇️ CitasMedicas-v6.5.aab](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.5.aab) | Publicar en Google Play (4.9 MB) |
-| Release v6.2 | [Página de la release](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v6.2) | Versión anterior (sin los arreglos de la v6.3, v6.4 ni v6.5) |
+| **APK (v6.6)** ✅ | [⬇️ CitasMedicas-v6.6.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.6.apk) | **Instala esta.** Firebase conectado · 5.5 MB |
+| **AAB (v6.6)** | [⬇️ CitasMedicas-v6.6.aab](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.6.aab) | Publicar en Google Play (4.9 MB) |
+| Release v6.2 | [Página de la release](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v6.2) | Versión anterior (sin los arreglos de la v6.3, v6.4, v6.5 ni v6.6) |
 | ~~v3.0~~ | [Release v3.0](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v3.0) | ⚠️ **Obsoleta**: sin Firebase, sin sincronización |
 | Todas las versiones | [Releases](https://github.com/aliamas021806-stack/citas_medicas/releases) | Historial de versiones |
 
@@ -397,44 +390,44 @@ opcional con **Firebase** (Authentication + Cloud Firestore) por REST.
 > ℹ️ **¿Por qué el APK se sirve fuera de GitHub?** Los *artifacts* de la pestaña
 > **Actions** exigen cuenta en GitHub y vienen comprimidos en `.zip`. El enlace de esta
 > entrega es una descarga **pública y directa, sin login**; cuando el propietario del
-> repositorio publique la release `v6.5`, el mismo archivo quedará además adjunto en
+> repositorio publique la release `v6.6`, el mismo archivo quedará además adjunto en
 > **[Releases](https://github.com/aliamas021806-stack/citas_medicas/releases)**.
 
-### 🔐 Verificación del APK v6.5
+### 🔐 Verificación del APK v6.6
 
 ```
-Archivo    : CitasMedicas-v6.5.apk
+Archivo    : CitasMedicas-v6.6.apk
 Bytes      : 5 750 345  (5.5 MB)
-SHA-256    : 462abebe3b4f9b421d7a4408da66d60b9e087ddea77a4a3eb697fbdd6375a2a7
+SHA-256    : 70b3e5d6f6958ea37546c67d6aa36c7d3a21f739c89385f6374ba7cca43162d7
 Firma      : v1 + v2 + v3 (keystore de release)
 Cert SHA256: 3df1af33ce2aae8a300723a6509db9f061df334bad97d8a2e6ae485eff7ec5b4
 Paquete    : com.tuempresa.citasmedicas
-Versión    : 6.5 (versionCode 11)
+Versión    : 6.6 (versionCode 12)
 minSdk     : 24 (Android 7.0+)   ·   targetSdk / compileSdk: 34
 ```
 
 AAB (si vas a publicar en Google Play):
 
 ```
-Archivo    : CitasMedicas-v6.5.aab
-Bytes      : 5 122 608  (4.9 MB)
-SHA-256    : 500bdbc5ddb1ecc1f2bbed9961f9818259cb8c5873099606e2e4a997960942a6
+Archivo    : CitasMedicas-v6.6.aab
+Bytes      : 5 122 959  (4.9 MB)
+SHA-256    : 7056aacb092cda561705250334d3d222cec31f1cc5306e0ad0082ded2e7ec955
 ```
 
-> El certificado es **el mismo de la v6.2**, así que la v6.5 **se instala encima sin
+> El certificado es **el mismo de la v6.2**, así que la v6.6 **se instala encima sin
 > desinstalar** y conserva los datos de la app.
 
 Para comprobar que la descarga no se ha corrompido:
 
 ```bash
 # Windows (PowerShell)
-Get-FileHash CitasMedicas-v6.5.apk -Algorithm SHA256
+Get-FileHash CitasMedicas-v6.6.apk -Algorithm SHA256
 
 # macOS / Linux
-shasum -a 256 CitasMedicas-v6.5.apk
+shasum -a 256 CitasMedicas-v6.6.apk
 ```
 
-El resultado debe empezar por `462abebe…`.
+El resultado debe empezar por `70b3e5d6…`.
 
 > ⚠️ **Ojo con versiones anteriores.** Si tu archivo pesa exactamente
 > **5 749 152 bytes** y su hash empieza por `ebcfa280…`, **es la v6.4** (le falta esta
@@ -609,17 +602,17 @@ limpio con **JDK 21** y **Android SDK 34**:
 | Comprobación | Resultado |
 |---|---|
 | Compilación (`assembleDebug` / `assembleRelease` / `bundleRelease`) | ✅ **BUILD SUCCESSFUL** |
-| Pruebas automatizadas | ✅ **326 tests · 0 fallos · 0 errores** |
+| Pruebas automatizadas | ✅ **329 tests · 0 fallos · 0 errores** |
 | Android Lint | ✅ **0 errores** (sólo avisos de recursos sin usar y de layouts de tablet) |
 | Archivos Kotlin (`.kt` / `.kts`) | ✅ **0** — proyecto 100% Java |
-| APK release | 5.5 MB (5 750 345 bytes) · firmado · instalable |
-| AAB release | 4.9 MB (5 122 608 bytes) |
+| APK release | 5.5 MB (5 751 527 bytes) · firmado · instalable |
+| AAB release | 4.9 MB (5 122 959 bytes) |
 
 ### 🧪 Pruebas incluidas
 
 | Clase | Tests | Qué cubre |
 |---|---|---|
-| `CitaFuturaNoSeCierraTest` | 12 | **La corrección de la v6.5**: reproduce el caso reportado (cita de hoy atendida + cita del 29) y comprueba que una cita de un día futuro **no** se puede cerrar, que la de ayer pendiente **sí** se puede, y que una cita futura cerrada por error deja de aparecer en el histórico y vuelve a las pendientes. Se verificó que las pruebas fallan con la regla antigua |
+| `CitaFuturaNoSeCierraTest` | 14 | **Las correcciones de la v6.5 y v6.6**: reproduce el caso reportado (cita de hoy atendida + cita del 29) y comprueba que una cita de un día futuro **no** se puede cerrar y que la de ayer pendiente **sí** se puede. En la v6.6 se añade el caso exacto con las dos citas reales: **el 27 cancelada no se ve, y la del 28 sólo aparece el 28**. Se verificó que 4 de estas pruebas **fallan** con el código anterior |
 | `ConsultaAgendaRestTest` | 4 | **La corrección de la v6.4**: construye la petición **real** con un `Interceptor` de OkHttp (sin red) y comprueba que la URL es `documents:runQuery`, que el método es `POST` y que la colección viaja en el cuerpo. Comprobar el texto del fuente **no** detectaba el fallo: la declaración parecía correcta y la excepción surgía al armar la petición |
 | `ExpedienteYAgendaTest` | 13 | **Las dos correcciones de la v6.3**: el expediente no se degrada con un inicio de sesión vacío y se repara si el documento quedó en blanco; `aCampos` deja de enviar campos vacíos que borrarían lo que ya hay; la fecha de la cita se normaliza desde cualquier formato; un 401/403 por credencial se detecta para renovar el token en lugar de mostrarse como agenda vacía; y un fallo de red se explica como tal, no como falta de permisos |
 | `FirebaseRestTest` | 34 | **Capa Firebase por REST**: modo mock por defecto sin credenciales, mapeo de documentos de Firestore (enteros como texto, campos ausentes, rutas completas), construcción del JSON de escritura, y verificación de que **no se añade ningún SDK** (0 Kotlin) |
@@ -709,74 +702,17 @@ devuelva 400 y la lista salga vacía sin error visible) y ordena por fecha y hor
 memoria. Tiene selector de día anterior/siguiente y, sin red, cae a lo guardado en el
 teléfono.
 
-#### 🆕 Novedades de la v6.2 — agenda por prioridad y registro con tipo de cuenta
+#### 🆕 Novedades de la v6.6 — cada cita, sólo en su día
 
-**1. La agenda separa lo que falta de lo atendido.** Antes había una sola lista, así
-que una cita ya atendida de las 09:00 empujaba hacia abajo la de las 12:00 que aún hay
-que ver. Ahora:
+La v6.5 arregló el cierre de citas futuras, pero para no «perder» una cita abierta dejó
+de filtrar por fecha en el grupo de pendientes: al abrir el 27 se colaba la cita del 28.
+La v6.6 devuelve la regla a lo predecible.
 
-| Sección | Qué muestra | Orden |
+| Lo que pasaba | Por qué | Cómo queda |
 |---|---|---|
-| **Pendientes de atender** | Todo lo que aún requiere decisión, **incluida una cita pendiente de ayer** | Día consultado primero, luego por hora ascendente |
-| **Ya atendidas** | Sólo las del día que se está mirando | Por hora |
-
-Dos estados nuevos, con botón en cada tarjeta pendiente:
-
-- **`Attended`** — «Marcar como atendida». Una vez atendida sale del grupo de
-  pendientes y ya no se puede volver a marcar.
-- **`NoShow`** — «El paciente no acudió». Se queda en pendientes a propósito: una
-  inasistencia exige una decisión (reprogramar o cerrar el hueco).
-
-El cambio se envía a Firestore con un `PATCH` cuyo `updateMask` es **sólo `status`**;
-sin esa máscara Firestore reemplazaría el documento entero y se perderían el paciente,
-la fecha y el motivo. La regla de seguridad también lo limita a `status`/`reason`.
-
-**2. El registro pregunta si eres paciente o médico.** El selector **no da el rol**
-(eso lo resuelve Firestore al iniciar sesión, para que nadie pueda autoproclamarse
-médico). Lo que hace es:
-
-- Si eliges **Paciente**, no envía nada especial: la cuenta se crea como paciente.
-- Si eliges **Médico**, intenta **vincular** la ficha que el administrador haya creado
-  con ese mismo correo, para que no tengas que cerrar sesión y volver a entrar. Si no
-  hay ficha, la cuenta **sí se crea** (es válida como paciente) y un aviso explica que
-  hay que pedir el alta al administrador.
-
-> ⚠️ **Un médico NO puede crear su propia ficha.** Se probó y se descartó: como la API
-> key de Firebase es pública por diseño, cualquiera podría crearse una ficha con su
-> propio correo y su propio `uid`, escribir el `doctorId` en su perfil y dejar de ser
-> paciente. Eso rompería exactamente la separación médico/paciente que se quiere
-> garantizar. El alta sigue siendo una acción de administración.
-
-**3. Un rechazo de Firestore ya no se disfraza de «no tienes citas».** Este era el
-fallo que se reportó: si la cuenta no está vinculada a ninguna ficha, las reglas
-devuelven **403** a la consulta de agenda; la app caía al respaldo local vacío y
-mostraba *«No tienes citas este día»*. El mensaje era cierto pero engañoso. Ahora la
-pantalla distingue las dos situaciones:
-
-| Lo que veías | Qué significaba realmente |
-|---|---|
-| «No tienes citas este día» | Firestore respondió **200** y no hay citas: es correcto |
-| «No se pudo leer tu agenda» + motivo | Firestore respondió **403**: falta la vinculación con una ficha |
-
-**Verificado en el emulador de Firestore (22/22 pruebas de reglas).** El
-`rules-test/agenda_medico.test.js` comprueba contra las reglas reales que:
-un médico ve **sólo** sus citas; **no** puede consultar la agenda de otro médico, ni
-listar todas sin filtrar, ni leer o modificar una cita ajena, ni reasignarla, ni
-cambiarle la fecha; un paciente **no** puede escribir `doctorId` en su perfil, ni
-reclamar una ficha ya reclamada, ni crear fichas; y el administrador sí puede dar de
-alta fichas y ver todas las citas.
-
-```bash
-cd rules-test
-npx firebase emulators:exec --only firestore --project citas-medicas-e19ca \
-    "node agenda_medico.test.js"
-# RESULTADO: 22/22 pruebas de reglas correctas
-```
-
-📄 **Las reglas completas para publicar están en [`firestore.rules`](firestore.rules).**
-Incluye las instrucciones para crear el **primer administrador** (paso manual, una
-sola vez: si la app pudiera crear admins, cualquiera con la API key pública —que es
-pública por diseño— se haría admin).
+| El 27 mostraba la cita del 28 | `pendientes()` devolvía todas las pendientes del médico, sin mirar la fecha | Filtro estricto: `dia.equals(a.getDate())` |
+| Un día con la cita cancelada decía «No tienes citas este día» | La cancelada no se pinta (correcto) pero el mensaje no lo explicaba | El día dice **«La cita de este día está cancelada»** y por qué no se muestra |
+| La sugerencia «tienes N citas en otra fecha» nunca se veía | Se calculaba en el ViewModel pero el Fragment no la observaba | Se pinta en el estado vacío, y sólo cuenta citas **pendientes** de **otras** fechas |
 
 #### 🆕 Novedades de la v6.5 — una cita futura no se puede cerrar
 
@@ -877,6 +813,77 @@ cadenas (`yyyy-MM-dd`), así que cualquier otra forma hacía que la cita «no ex
 | `"1795737600000"` (epoch) | ❌ | ✅ |
 | `"27/11/2026"` (escrito a mano) | ❌ | ✅ |
 
+
+#### 🆕 Novedades de la v6.2 — agenda por prioridad y registro con tipo de cuenta
+
+**1. La agenda separa lo que falta de lo atendido.** Antes había una sola lista, así
+que una cita ya atendida de las 09:00 empujaba hacia abajo la de las 12:00 que aún hay
+que ver. Ahora:
+
+| Sección | Qué muestra | Orden |
+|---|---|---|
+| **Pendientes de atender** | Todo lo que aún requiere decisión, **incluida una cita pendiente de ayer** | Día consultado primero, luego por hora ascendente |
+| **Ya atendidas** | Sólo las del día que se está mirando | Por hora |
+
+Dos estados nuevos, con botón en cada tarjeta pendiente:
+
+- **`Attended`** — «Marcar como atendida». Una vez atendida sale del grupo de
+  pendientes y ya no se puede volver a marcar.
+- **`NoShow`** — «El paciente no acudió». Se queda en pendientes a propósito: una
+  inasistencia exige una decisión (reprogramar o cerrar el hueco).
+
+El cambio se envía a Firestore con un `PATCH` cuyo `updateMask` es **sólo `status`**;
+sin esa máscara Firestore reemplazaría el documento entero y se perderían el paciente,
+la fecha y el motivo. La regla de seguridad también lo limita a `status`/`reason`.
+
+**2. El registro pregunta si eres paciente o médico.** El selector **no da el rol**
+(eso lo resuelve Firestore al iniciar sesión, para que nadie pueda autoproclamarse
+médico). Lo que hace es:
+
+- Si eliges **Paciente**, no envía nada especial: la cuenta se crea como paciente.
+- Si eliges **Médico**, intenta **vincular** la ficha que el administrador haya creado
+  con ese mismo correo, para que no tengas que cerrar sesión y volver a entrar. Si no
+  hay ficha, la cuenta **sí se crea** (es válida como paciente) y un aviso explica que
+  hay que pedir el alta al administrador.
+
+> ⚠️ **Un médico NO puede crear su propia ficha.** Se probó y se descartó: como la API
+> key de Firebase es pública por diseño, cualquiera podría crearse una ficha con su
+> propio correo y su propio `uid`, escribir el `doctorId` en su perfil y dejar de ser
+> paciente. Eso rompería exactamente la separación médico/paciente que se quiere
+> garantizar. El alta sigue siendo una acción de administración.
+
+**3. Un rechazo de Firestore ya no se disfraza de «no tienes citas».** Este era el
+fallo que se reportó: si la cuenta no está vinculada a ninguna ficha, las reglas
+devuelven **403** a la consulta de agenda; la app caía al respaldo local vacío y
+mostraba *«No tienes citas este día»*. El mensaje era cierto pero engañoso. Ahora la
+pantalla distingue las dos situaciones:
+
+| Lo que veías | Qué significaba realmente |
+|---|---|
+| «No tienes citas este día» | Firestore respondió **200** y no hay citas: es correcto |
+| «No se pudo leer tu agenda» + motivo | Firestore respondió **403**: falta la vinculación con una ficha |
+
+**Verificado en el emulador de Firestore (22/22 pruebas de reglas).** El
+`rules-test/agenda_medico.test.js` comprueba contra las reglas reales que:
+un médico ve **sólo** sus citas; **no** puede consultar la agenda de otro médico, ni
+listar todas sin filtrar, ni leer o modificar una cita ajena, ni reasignarla, ni
+cambiarle la fecha; un paciente **no** puede escribir `doctorId` en su perfil, ni
+reclamar una ficha ya reclamada, ni crear fichas; y el administrador sí puede dar de
+alta fichas y ver todas las citas.
+
+```bash
+cd rules-test
+npx firebase emulators:exec --only firestore --project citas-medicas-e19ca \
+    "node agenda_medico.test.js"
+# RESULTADO: 22/22 pruebas de reglas correctas
+```
+
+📄 **Las reglas completas para publicar están en [`firestore.rules`](firestore.rules).**
+Incluye las instrucciones para crear el **primer administrador** (paso manual, una
+sola vez: si la app pudiera crear admins, cualquiera con la API key pública —que es
+pública por diseño— se haría admin).
+
+---
 
 ### ✅ Base de datos real con Firebase — IMPLEMENTADA
 
@@ -1002,8 +1009,6 @@ explícita que añade `remote_id` sin borrar las citas existentes.
 > (`https://firestore.googleapis.com/v1/...` y `identitytoolkit`). Se pueden consumir
 > con el mismo **Retrofit/OkHttp** que ya está integrado, sin añadir ninguna
 > dependencia Kotlin. Es la vía recomendada si la restricción de Java puro sigue vigente.
-
----
 
 ## 🔐 Nota sobre la firma
 

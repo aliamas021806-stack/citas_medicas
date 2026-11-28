@@ -160,6 +160,16 @@
     <string name="agenda_subtitle_local">Sin conexión: mostrando las citas guardadas en este teléfono</string>
     <string name="agenda_sin_citas">No tienes citas este día</string>
     <string name="agenda_sin_citas_hint">Cuando un paciente agende contigo, aparecerá aquí automáticamente</string>
+    <!--
+      Día con citas, pero todas canceladas: la agenda no pinta tarjetas porque una cita
+      cancelada no pide trabajo. Sin este texto el usuario vería «No tienes citas este
+      día» y creería que la app perdió el registro.
+    -->
+    <plurals name="agenda_dia_canceladas">
+        <item quantity="one">La cita de este día está cancelada</item>
+        <item quantity="other">Las %1$d citas de este día están canceladas</item>
+    </plurals>
+    <string name="agenda_dia_canceladas_hint">Una cita cancelada no requiere atención, así que no se muestra en la agenda. Usa las flechas para ver otro día.</string>
     <string name="agenda_lectura_bloqueada">No se pudo leer tu agenda</string>
     <string name="agenda_subtitle_sin_permiso">Firestore no autorizó la consulta</string>
     <!-- Subtítulo cuando la consulta no pudo ni enviarse (red, URL o error de la app). -->
