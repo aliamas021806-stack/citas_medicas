@@ -8,13 +8,14 @@
 >
 > **Descarga directa del APK, sin cuenta de GitHub y sin Android Studio:**
 >
-> ## 📲 [⬇️ Descargar CitasMedicas-v6.7.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.7.apk)
+> ## 📲 [⬇️ Descargar CitasMedicas-v6.7.apk](https://github.com/aliamas021806-stack/citas_medicas/releases/download/v6.7/CitasMedicas-v6.7.apk)
+>
+> *(enlace directo al binario desde la release `v6.7`. Si prefieres verlo en su
+> contexto: [página de la release](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v6.7))*
 >
 > **Esta es la versión definitiva.** La v6.7 es la última entrega y está **terminada**:
 > incluye todos los arreglos de las v6.3 a la v6.7 acumulados y verificados. No hay
 > versiones posteriores ni trabajo pendiente.
->
-> *(enlace directo al binario; la release de GitHub aún no tiene el archivo adjunto)*
 >
 > - **Android 7.0+** · 5.5 MB (5 752 198 bytes) · firmado y listo para instalar
 > - ✅ **Esta es la versión con Firebase conectado.** La v3.0 es anterior a la integración: no sincroniza nada.
@@ -427,20 +428,20 @@ opcional con **Firebase** (Authentication + Cloud Firestore) por REST.
 
 | Archivo | Enlace | Uso |
 |---|---|---|
-| **APK (v6.7) — FINAL** ✅ | [⬇️ CitasMedicas-v6.7.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.7.apk) | **Instala esta.** Firebase conectado · 5.5 MB |
-| **AAB (v6.7)** | [⬇️ CitasMedicas-v6.7.aab](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.7.aab) | Publicar en Google Play (4.9 MB) |
-| Release v6.2 | [Página de la release](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v6.2) | Versión anterior (sin los arreglos de la v6.3, v6.4, v6.5, v6.6 ni v6.7) |
+| **APK (v6.7) — FINAL** ✅ | [⬇️ CitasMedicas-v6.7.apk](https://github.com/aliamas021806-stack/citas_medicas/releases/download/v6.7/CitasMedicas-v6.7.apk) | **Instala esta.** Firebase conectado · 5.5 MB |
+| **AAB (v6.7)** | [⬇️ CitasMedicas-v6.7.aab](https://github.com/aliamas021806-stack/citas_medicas/releases/download/v6.7/CitasMedicas-v6.7.aab) | Publicar en Google Play (4.9 MB) |
+| **Release v6.7** | [Página de la release](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v6.7) | **La entrega final**, con el APK y el AAB adjuntos |
+| Releases anteriores | [v6.2](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v6.2) y anteriores | Versiones antiguas, sin los arreglos de la v6.3 a la v6.7 |
 | ~~v3.0~~ | [Release v3.0](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v3.0) | ⚠️ **Obsoleta**: sin Firebase, sin sincronización |
 | Todas las versiones | [Releases](https://github.com/aliamas021806-stack/citas_medicas/releases) | Historial de versiones |
 
 > 📖 Instrucciones detalladas de instalación y recorrido de prueba:
 > **[PROBAR_APP.md](PROBAR_APP.md)** · **[Issue #1 (fijado)](https://github.com/aliamas021806-stack/citas_medicas/issues/1)**
 >
-> ℹ️ **¿Por qué el APK se sirve fuera de GitHub?** Los *artifacts* de la pestaña
-> **Actions** exigen cuenta en GitHub y vienen comprimidos en `.zip`. El enlace de esta
-> entrega es una descarga **pública y directa, sin login**; cuando el propietario del
-> repositorio publique la release `v6.7`, el mismo archivo quedará además adjunto en
-> **[Releases](https://github.com/aliamas021806-stack/citas_medicas/releases)**.
+> ✅ **El APK está adjunto en la release `v6.7` de este repositorio.** No hace falta
+> cuenta de GitHub ni comprimir nada: el enlace de arriba descarga el `.apk` directamente.
+> Verificado: responde **HTTP 200** sin autenticación y el SHA-256 coincide con el de la
+> tabla de verificación.
 
 ### 🔐 Verificación del APK v6.7
 

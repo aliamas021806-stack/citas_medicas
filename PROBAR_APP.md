@@ -18,7 +18,12 @@ necesidad de Android Studio, sin emulador y sin conocimientos técnicos.
 
 **Descarga directa (no hace falta cuenta de GitHub):**
 
-### 👉 [Descargar CitasMedicas-v6.7.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.7.apk)
+### 👉 [Descargar CitasMedicas-v6.7.apk](https://github.com/aliamas021806-stack/citas_medicas/releases/download/v6.7/CitasMedicas-v6.7.apk)
+
+> ✅ **El APK está adjunto en la release `v6.7` del repositorio.** No necesitas cuenta
+> de GitHub: el enlace de arriba descarga el archivo directamente. Si quieres verlo en
+> su contexto, abre la [página de la release](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v6.7)
+> y busca **Assets**.
 
 - Tamaño: **5.5 MB** (5 752 198 bytes)
 - Versión: **6.7** (versionCode 13) · **versión final**
