@@ -3,6 +3,12 @@
 Esta guía explica cómo **instalar y probar** el Sistema de Citas Médicas sin
 necesidad de Android Studio, sin emulador y sin conocimientos técnicos.
 
+> ## ✅ La **v6.7** es la versión FINAL — proyecto terminado
+>
+> Descarga e instala la **v6.7** y ya tienes la versión definitiva: reúne todos los
+> arreglos de las v6.3 a la v6.7, con **341 pruebas automatizadas** en verde. **No hay
+> versiones posteriores ni nada pendiente.**
+
 > 📌 Esta misma información está publicada como **issue fijado** del repositorio:
 > **[Issue #1 — CÓMO PROBAR LA APP](https://github.com/aliamas021806-stack/citas_medicas/issues/1)**
 
@@ -15,7 +21,7 @@ necesidad de Android Studio, sin emulador y sin conocimientos técnicos.
 ### 👉 [Descargar CitasMedicas-v6.7.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.7.apk)
 
 - Tamaño: **5.5 MB** (5 752 198 bytes)
-- Versión: **6.5** (versionCode 11)
+- Versión: **6.7** (versionCode 13) · **versión final**
 - Requisito: **Android 7.0 o superior** (API 24+)
 - Firmado con certificado de release ✅
 - **Se instala encima de la v6.6 sin desinstalar** (mismo certificado de firma)

@@ -4,9 +4,15 @@
 > ### 👨‍🏫 ¿Eres el profesor? Empieza por el issue fijado:
 > ## 📌 [👉 CÓMO PROBAR LA APP — descarga del APK e instrucciones (Issue #1)](https://github.com/aliamas021806-stack/citas_medicas/issues/1)
 >
+> ## ✅ **VERSIÓN FINAL — v6.7 (versionCode 13) · proyecto terminado**
+>
 > **Descarga directa del APK, sin cuenta de GitHub y sin Android Studio:**
 >
 > ## 📲 [⬇️ Descargar CitasMedicas-v6.7.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.7.apk)
+>
+> **Esta es la versión definitiva.** La v6.7 es la última entrega y está **terminada**:
+> incluye todos los arreglos de las v6.3 a la v6.7 acumulados y verificados. No hay
+> versiones posteriores ni trabajo pendiente.
 >
 > *(enlace directo al binario; la release de GitHub aún no tiene el archivo adjunto)*
 >
@@ -413,9 +419,15 @@ opcional con **Firebase** (Authentication + Cloud Firestore) por REST.
 
 ## 📥 Descargas
 
+> ### ✅ La **v6.7** es la versión final y está terminada
+>
+> Es el último APK del proyecto. Reúne todos los arreglos de las v6.3, v6.4, v6.5, v6.6
+> y v6.7, con **341 pruebas automatizadas** en verde. **No hay nada pendiente** para
+> esta entrega.
+
 | Archivo | Enlace | Uso |
 |---|---|---|
-| **APK (v6.7)** ✅ | [⬇️ CitasMedicas-v6.7.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.7.apk) | **Instala esta.** Firebase conectado · 5.5 MB |
+| **APK (v6.7) — FINAL** ✅ | [⬇️ CitasMedicas-v6.7.apk](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.7.apk) | **Instala esta.** Firebase conectado · 5.5 MB |
 | **AAB (v6.7)** | [⬇️ CitasMedicas-v6.7.aab](https://5070-ioh3bdllxfzrtfdjkzcgw-ecea8f22.sandbox.novita.ai/CitasMedicas-v6.7.aab) | Publicar en Google Play (4.9 MB) |
 | Release v6.2 | [Página de la release](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v6.2) | Versión anterior (sin los arreglos de la v6.3, v6.4, v6.5, v6.6 ni v6.7) |
 | ~~v3.0~~ | [Release v3.0](https://github.com/aliamas021806-stack/citas_medicas/releases/tag/v3.0) | ⚠️ **Obsoleta**: sin Firebase, sin sincronización |
@@ -434,7 +446,7 @@ opcional con **Firebase** (Authentication + Cloud Firestore) por REST.
 
 ```
 Archivo    : CitasMedicas-v6.7.apk
-Bytes      : 5 750 345  (5.5 MB)
+Bytes      : 5 752 198  (5.5 MB)
 SHA-256    : a3217292dd6b4f7a178d32445bad3813fe6d3d68452dca2b1feee071fc66d584
 Firma      : v1 + v2 + v3 (keystore de release)
 Cert SHA256: 3df1af33ce2aae8a300723a6509db9f061df334bad97d8a2e6ae485eff7ec5b4
@@ -624,6 +636,38 @@ en `MockData.java`. Los **endpoints** disponibles son:
 | Persistencia | Room 2.6.1 (SQLite) |
 | UI | Material Design 3, RecyclerView, CardView |
 
+
+---
+
+## 🏁 Estado del proyecto: terminado (v6.7)
+
+> **La v6.7 es la versión final.** El proyecto se considera **concluido**: la app
+> compila, las **341 pruebas pasan**, el APK está firmado, publicado y verificado contra
+> la base de datos real. Lo que queda abierto no es trabajo pendiente, sino pasos que
+> dependen de ti (por ejemplo, adjuntar el APK a la release de GitHub o cambiarte la
+> contraseña de las cuentas de demostración).
+
+| Aspecto | Estado |
+|---|---|
+| Última versión | **v6.7** — `versionCode 13` · `versionName 6.7` |
+| APK | ✅ Firmado, instalable, **5 752 198 bytes** |
+| AAB (Google Play) | ✅ Listo, **5 123 602 bytes** |
+| Pruebas | ✅ **341 · 0 fallos · 0 errores** (1 omitida a propósito) |
+| Lint | ✅ **0 errores** |
+| Kotlin | ✅ **0 archivos** — 100 % Java, como pedía el enunciado |
+| Firebase | ✅ Conectado por REST (sin SDK), proyecto `citas-medicas-e19ca` |
+| Reglas de seguridad | ✅ Publicadas y verificadas contra el emulador |
+| Repositorio | ✅ Todo subido a `origin/main` |
+
+### 🧾 Arreglos acumulados en esta entrega final
+
+| Versión | Qué arregló |
+|---|---|
+| **v6.7** | Las tarjetas «Citas próximas» / «Citas totales» del perfil marcan cifras reales (antes 0 fijo, y leían las citas del paciente) |
+| **v6.6** | Cada cita se muestra **sólo en su día**; un día con cita cancelada lo dice en vez de «No tienes citas» |
+| **v6.5** | Una cita de un día futuro **no** se puede marcar como atendida |
+| **v6.4** | La agenda del médico **carga** (Retrofit rechazaba `@Path` con `./` antes de enviar nada) |
+| **v6.3** | El expediente del paciente **no se pierde** al iniciar sesión; la agenda distingue permiso / red / error |
 
 ---
 
