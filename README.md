@@ -30,6 +30,8 @@
 >
 > 🔥 **¿Quieres conectar tu base de datos de Firebase?** → **[CONECTAR_FIREBASE.md](CONECTAR_FIREBASE.md)**
 >
+> 📚 **Documentación del proyecto (funciones, integrantes, fuentes y relación con el IPA)** → **[docs/README.md](docs/README.md)**
+>
 > ### 🔍 Cómo saber si tienes la versión correcta
 >
 > Abre la app → pestaña **Perfil**, y mira la etiqueta gris bajo tu correo:
@@ -397,6 +399,28 @@ opcional con **Firebase** (Authentication + Cloud Firestore) por REST.
 
 ---
 
+## 📚 Documentación del proyecto
+
+Toda la documentación de la entrega, en archivos Markdown, está en la carpeta
+**[`docs/`](docs/)**:
+
+| Documento | Contenido |
+|---|---|
+| **[docs/README.md](docs/README.md)** | Índice del folder y datos rápidos del proyecto |
+| **[docs/FUNCIONALIDADES.md](docs/FUNCIONALIDADES.md)** | Qué hace la aplicación: los 3 roles, las 8 pantallas, los flujos completos, la base de datos, la arquitectura, las validaciones y los mensajes al usuario |
+| **[docs/INTEGRANTES.md](docs/INTEGRANTES.md)** | Integrantes del equipo y su participación |
+| **[docs/FUENTES.md](docs/FUENTES.md)** | Bibliografía y documentación técnica consultada, origen real de los datos y de los recursos gráficos |
+| **[docs/RELACION_IPA.md](docs/RELACION_IPA.md)** | Relación del proyecto final con el IPA validado en clase (y por qué en Android se entrega `.apk`) |
+
+Guías complementarias en la raíz del repositorio:
+
+| Guía | Para qué sirve |
+|---|---|
+| **[PROBAR_APP.md](PROBAR_APP.md)** | Probar la app paso a paso, con capturas de cada pantalla |
+| **[CONECTAR_FIREBASE.md](CONECTAR_FIREBASE.md)** | Conectar tu propio proyecto de Firebase |
+
+---
+
 ## ✨ Características
 
 - 🔐 **Login / Registro** con validación y campo de **edad** (real contra Firebase
@@ -570,6 +594,12 @@ Todo lo que decide qué backend se usa está concentrado en `data/RepositoryProv
 ```
 CitasMedicas/
 ├── .github/workflows/android.yml      # CI: compila el APK en GitHub
+├── docs/                              # 📚 Documentación de la entrega (MD)
+│   ├── README.md                      #    Índice del folder
+│   ├── FUNCIONALIDADES.md             #    Qué hace la aplicación
+│   ├── INTEGRANTES.md                 #    Integrantes del equipo
+│   ├── FUENTES.md                     #    Bibliografía y origen de los datos
+│   └── RELACION_IPA.md                #    Relación con el IPA validado en clase
 ├── app/
 │   ├── build.gradle                   # Configuración del módulo + firma
 │   ├── proguard-rules.pro
