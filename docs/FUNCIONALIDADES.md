@@ -18,7 +18,7 @@ Tiene tres tipos de usuario y cada uno ve una aplicación distinta.
 9. [Arquitectura del software](#9-arquitectura-del-software)
 10. [Funcionamiento sin internet](#10-funcionamiento-sin-internet)
 11. [Validaciones implementadas](#11-validaciones-implementadas)
-12. [Mensajes de error al usuario](#12-mensajes-de-error-al-usuario)
+12. [Mensajes al usuario](#12-mensajes-al-usuario)
 13. [Seguridad](#13-seguridad)
 14. [Tecnologías utilizadas](#14-tecnologías-utilizadas)
 15. [Calidad y pruebas](#15-calidad-y-pruebas)
@@ -267,7 +267,7 @@ Estas funciones aplican a los tres roles.
 
 ## 7. Pantallas de la aplicación
 
-La aplicación tiene **8 pantallas** (2 actividades y 6 fragmentos).
+La aplicación tiene **8 pantallas**: **3 actividades** y **5 fragmentos**.
 
 | # | Pantalla | Tipo | Rol | Qué hace |
 |---|---|---|---|---|
