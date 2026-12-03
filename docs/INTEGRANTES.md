@@ -13,6 +13,8 @@
 | 2 | **Cabeza Molina, Alejandra Constanza** | **Segunda desarrolladora** y **facilitadora de la información del funcionamiento de la clínica** |
 | 3 | **Caro Saldaña, Joel Renato** | **Documentador** y **tester** |
 | 4 | **Gonzales Quintanilla, Jesús Abdel** | **Documentador** y **tester** |
+| 5 | **Mozombite Pérez, Erick Limber** | **Desarrollador de interfaz de usuario** y **soporte al desarrollo** |
+| 6 | **Rimarachin Ortiz, Yuli Estefani** | **Aseguramiento de calidad (QA)** y **validación de datos y textos** |
 
 ---
 
@@ -43,6 +45,24 @@ reserva y cancelación de citas, y reporte de los fallos encontrados en cada ver
 Documentación del proyecto y **pruebas manuales** de la aplicación: instalación del APK en
 distintos dispositivos Android, pruebas de funcionamiento sin conexión, verificación de los
 mensajes al usuario y validación de las versiones publicadas.
+
+### Erick Limber Mozombite Pérez — Desarrollador de interfaz de usuario y soporte al desarrollo
+
+Desarrollo de la **capa visual** de la aplicación: maquetación de los layouts, aplicación de
+la guía de Material Design 3, definición de la paleta de colores y la tipografía, adaptación
+a pantallas de tablet y ajuste de la barra de navegación según el rol del usuario. Además dio
+**soporte al desarrollo**: apoyo en la corrección de fallos, revisión de los cambios antes de
+integrarlos y mantenimiento de los recursos gráficos (`drawables`, estilos y textos).
+
+### Yuli Estefani Rimarachin Ortiz — Aseguramiento de calidad (QA) y validación de datos y textos
+
+**Control de calidad** de la aplicación: diseño y ejecución de los casos de prueba de los tres
+roles, verificación de los estados de las citas (pendiente, confirmada, atendida, cancelada y
+no acudió), comprobación de las validaciones de formulario y de los mensajes de error, y
+registro de los defectos encontrados. También se encargó de la **validación de datos y
+textos**: revisión de la coherencia de los datos de demostración (médicos, pacientes,
+especialidades y horarios) y de que todos los textos de la interfaz estén en español y sean
+correctos.
 
 ---
 
