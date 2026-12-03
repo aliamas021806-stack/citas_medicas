@@ -5,46 +5,64 @@
 
 ---
 
-## Integrantes
+## Integrantes y roles
 
-| # | Apellidos | Nombres |
+| # | Apellidos y nombres | Rol en el equipo |
 |---|---|---|
-| 1 | Alvarado Suarez | Alissa Milagro |
-| 2 | Cabeza Molina | Alejandra Constanza |
-| 3 | Caro Saldaña | Joel Renato |
-| 4 | Gonzales Quintanilla | Jesús Abdel |
+| 1 | **Alvarado Suarez, Alissa Milagro** | **Coordinadora y programadora principal** |
+| 2 | **Cabeza Molina, Alejandra Constanza** | **Segunda desarrolladora** y **facilitadora de la información del funcionamiento de la clínica** |
+| 3 | **Caro Saldaña, Joel Renato** | **Documentador** y **tester** |
+| 4 | **Gonzales Quintanilla, Jesús Abdel** | **Documentador** y **tester** |
 
 ---
 
-## Participación por integrante
+## Descripción de cada rol
 
-> Esta tabla está preparada para completarse. Las columnas de **aporte principal**,
-> **correo** y **usuario de GitHub** se dejan en blanco deliberadamente: solo el equipo
-> puede indicar quién hizo qué. Rellenarlas con datos inventados sería peor que dejarlas
-> vacías.
+### Alissa Milagro Alvarado Suarez — Coordinadora y programadora principal
 
-| Integrante | Aporte principal | Correo | Usuario de GitHub |
-|---|---|---|---|
-| Alvarado Suarez, Alissa Milagro | _(por completar)_ | _(por completar)_ | _(por completar)_ |
-| Cabeza Molina, Alejandra Constanza | _(por completar)_ | _(por completar)_ | _(por completar)_ |
-| Caro Saldaña, Joel Renato | _(por completar)_ | _(por completar)_ | _(por completar)_ |
-| Gonzales Quintanilla, Jesús Abdel | _(por completar)_ | _(por completar)_ | _(por completar)_ |
+Responsable de la coordinación del equipo y del desarrollo del núcleo de la aplicación:
+la arquitectura (MVVM + Clean Architecture), la integración con Firebase por REST, la
+capa de persistencia local con Room y el portal del médico. También se encargó de la
+integración continua y de la publicación de las versiones del APK.
 
-### Ejemplos de aporte principal que pueden usar
+### Alejandra Constanza Cabeza Molina — Segunda desarrolladora y facilitadora de la información de la clínica
 
-Si les sirve de guía, las áreas en las que se divide el proyecto son:
+Desarrollo de la aplicación y **enlace con el dominio del negocio**: aportó la información
+sobre cómo funciona una clínica real (flujo de atención, especialidades, horarios de
+consulta, qué datos maneja un expediente, cómo se cierra una cita), que es la base sobre la
+que se diseñaron las reglas de negocio y los datos de demostración de la aplicación.
 
-- **Arquitectura** — capas MVVM + Clean, `RepositoryProvider`, navegación
-- **Autenticación** — login, registro, sesión, validaciones
-- **Integración con Firebase** — REST de Authentication y Firestore, mapeo de documentos
-- **Base de datos local** — Room, sincronización, funcionamiento sin conexión
-- **Interfaz de usuario** — layouts, Material Design 3, adaptación a tablet
-- **Rol de médico** — agenda, cierre de citas, vinculación de ficha
-- **Rol de administrador** — alta de médicos
-- **Seguridad** — reglas de Firestore y sus pruebas
-- **Pruebas automatizadas** — 341 pruebas
-- **Integración continua** — workflow de GitHub Actions que compila el APK
-- **Documentación** — README, guías de prueba y este folder
+### Joel Renato Caro Saldaña — Documentador y tester
+
+Documentación del proyecto (README, guías de uso y este folder `docs/`) y **pruebas
+manuales** de la aplicación: recorrido de los tres roles, verificación de los flujos de
+reserva y cancelación de citas, y reporte de los fallos encontrados en cada versión.
+
+### Jesús Abdel Gonzales Quintanilla — Documentador y tester
+
+Documentación del proyecto y **pruebas manuales** de la aplicación: instalación del APK en
+distintos dispositivos Android, pruebas de funcionamiento sin conexión, verificación de los
+mensajes al usuario y validación de las versiones publicadas.
+
+---
+
+## Áreas de trabajo del proyecto
+
+Para referencia de la revisión, el proyecto se dividió en estas áreas:
+
+| Área | Qué incluye |
+|---|---|
+| **Arquitectura** | Capas MVVM + Clean Architecture, `RepositoryProvider`, navegación entre pantallas |
+| **Autenticación** | Login, registro, manejo de sesión, validaciones de formulario |
+| **Integración con Firebase** | Conexión por REST a Authentication y Firestore, mapeo de documentos |
+| **Base de datos local** | Room (SQLite), sincronización, funcionamiento sin conexión |
+| **Interfaz de usuario** | Layouts, Material Design 3, adaptación a tablet, barra de navegación por rol |
+| **Rol de médico** | Agenda, cierre de citas como atendida o ausente, vinculación de la ficha |
+| **Rol de administrador** | Alta de médicos y gestión de fichas |
+| **Seguridad** | Reglas de Firestore y sus pruebas |
+| **Pruebas automatizadas** | 341 pruebas unitarias y de integración |
+| **Integración continua** | Workflow de GitHub Actions que compila el APK y el AAB |
+| **Documentación** | README, guías de uso y carpeta `docs/` |
 
 ---
 
@@ -64,3 +82,4 @@ Si les sirve de guía, las áreas en las que se divide el proyecto son:
 - ⚙️ [FUNCIONALIDADES.md](FUNCIONALIDADES.md) — qué hace la aplicación
 - 📖 [FUENTES.md](FUENTES.md) — bibliografía y origen de los datos
 - 📱 [RELACION_IPA.md](RELACION_IPA.md) — relación con el IPA validado en clase
+- 🏠 [README.md](README.md) — índice de la documentación
