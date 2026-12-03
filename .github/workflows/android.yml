@@ -1,6 +1,13 @@
 name: Android CI
 
-# Compila la APK de release (firmada con la keystore de debug) y el App Bundle.
+# Compila la APK de release y el App Bundle.
+#
+# FIRMA: el APK se firma con la keystore de RELEASE del repositorio.
+# app/build.gradle lee key.properties (versionado) y, si existe, usa
+# signingConfigs.release con el storeFile indicado (citasmedicas-release.jks).
+# Solo si key.properties faltara caeria a la keystore de debug, para que la
+# compilacion nunca falle. Estado actual: firma de RELEASE.
+#
 # NOTA: NO se usa android-actions/setup-android porque en los runners actuales
 # intenta instalar el paquete obsoleto 'tools' y falla. Los runners ubuntu-latest
 # ya incluyen el Android SDK preinstalado y pre-licenciado.
