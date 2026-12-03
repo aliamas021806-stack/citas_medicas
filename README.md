@@ -408,7 +408,7 @@ Toda la documentación de la entrega, en archivos Markdown, está en la carpeta
 |---|---|
 | **[docs/README.md](docs/README.md)** | Índice del folder y datos rápidos del proyecto |
 | **[docs/FUNCIONALIDADES.md](docs/FUNCIONALIDADES.md)** | Qué hace la aplicación: los 3 roles, las 8 pantallas, los flujos completos, la base de datos, la arquitectura, las validaciones y los mensajes al usuario |
-| **[docs/INTEGRANTES.md](docs/INTEGRANTES.md)** | Los 4 integrantes del equipo y el rol de cada uno (coordinación y desarrollo, facilitación del dominio clínico, documentación y pruebas) |
+| **[docs/INTEGRANTES.md](docs/INTEGRANTES.md)** | Los 6 integrantes del equipo y el rol de cada uno (coordinación y desarrollo, facilitación del dominio clínico, interfaz, documentación y control de calidad) |
 | **[docs/FUENTES.md](docs/FUENTES.md)** | Bibliografía y documentación técnica consultada, origen real de los datos y de los recursos gráficos |
 | **[docs/RELACION_IPA.md](docs/RELACION_IPA.md)** | Relación del proyecto final con el IPA validado en clase (y por qué en Android se entrega `.apk`) |
 
@@ -418,6 +418,7 @@ Guías complementarias en la raíz del repositorio:
 |---|---|
 | **[PROBAR_APP.md](PROBAR_APP.md)** | Probar la app paso a paso, con capturas de cada pantalla |
 | **[CONECTAR_FIREBASE.md](CONECTAR_FIREBASE.md)** | Conectar tu propio proyecto de Firebase |
+| **[LICENSE](LICENSE)** | Licencia del proyecto (MIT) |
 
 ---
 

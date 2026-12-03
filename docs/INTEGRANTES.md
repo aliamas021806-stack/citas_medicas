@@ -93,7 +93,7 @@ Para referencia de la revisión, el proyecto se dividió en estas áreas:
 | Repositorio | <https://github.com/aliamas021806-stack/citas_medicas> |
 | Rama principal | `main` |
 | Cuenta propietaria | `aliamas021806-stack` |
-| Licencia | Sin licencia declarada |
+| Licencia | MIT (ver [../LICENSE](../LICENSE)) |
 
 ---
 
